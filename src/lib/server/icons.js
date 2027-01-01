@@ -34,7 +34,8 @@ export async function getIconPreview(name, opts) {
   }
   const fetchImpl = opts.fetchImpl || fetch;
   const base = opts.pixel2mqttUrl.replace(/\/$/, "");
-  const url = `${base}/api/displays/${encodeURIComponent(opts.displayId)}/files/icons/${encodeURIComponent(`${clean}.pxi`)}`;
+  const file = `${clean}.pxi`;
+  const url = `${base}/api/displays/${encodeURIComponent(opts.displayId)}/files/icons/${encodeURIComponent(file)}`;
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(new Error("icon fetch timeout")),

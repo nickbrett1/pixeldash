@@ -13,10 +13,15 @@ export async function GET({ params }) {
     displayId: cfg.displayId,
   });
   if (!data) return json({ error: "icon not available" }, { status: 404 });
-  return new Response(/** @type {ArrayBuffer} */ (data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)), {
-    headers: {
-      "content-type": "application/octet-stream",
-      "cache-control": "public, max-age=300",
+  return new Response(
+    /** @type {ArrayBuffer} */ (
+      data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
+    ),
+    {
+      headers: {
+        "content-type": "application/octet-stream",
+        "cache-control": "public, max-age=300",
+      },
     },
-  });
+  );
 }
