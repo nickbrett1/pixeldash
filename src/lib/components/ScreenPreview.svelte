@@ -1,24 +1,97 @@
 <script>
 	// Renders a screen with the vendored pixel-exact renderer (screenrender.js),
 	// exactly as the 52x32 panel draws it. 1 canvas pixel = 1 panel LED.
+	// Clock/animation screens instead play the real .anim frames fetched from
+	// pixel2mqtt (with the panel's clock overlay for clock scenes).
 	import '$lib/render/screenrender.js';
+	import { decodePreview, frameAt } from '$lib/render/anim.js';
 
-	let { scr = '', values = {}, now = Date.now(), scale = 4, label = 'Screen preview' } = $props();
+	let {
+		scr = '',
+		values = {},
+		now = Date.now(),
+		scale = 4,
+		label = 'Screen preview',
+		animation = null,
+		clock = false
+	} = $props();
 
 	/** @type {HTMLCanvasElement | undefined} */
 	let canvas = $state();
 	let errorText = $state('');
+	/** @type {ReturnType<typeof decodePreview>} */
+	let anim = $state(null);
+
+	/** @type {Map<string, Uint8Array>} */
+	const clockMasks = new Map();
 
 	$effect(() => {
+		const name = animation;
+		anim = null;
+		if (!name) return;
+		let cancelled = false;
+		fetch(`/api/animations/${encodeURIComponent(name)}`)
+			.then((res) => (res.ok ? res.arrayBuffer() : null))
+			.then((buf) => {
+				if (cancelled || !buf) return;
+				anim = decodePreview(new Uint8Array(buf));
+			})
+			.catch(() => {
+				// keep the PXS1 placeholder screen when the anim can't be fetched
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Fallback: draw the PXS1 preview screen.
+	$effect(() => {
 		const SR = /** @type {any} */ (globalThis).ScreenRender;
-		if (!SR || !canvas) return;
+		if (!SR || !canvas || anim) return;
 		const parsed = SR.parse(scr || '', 'Preview');
 		errorText = parsed.errors?.length ? parsed.errors[0].msg : '';
 		const typed = {};
 		const nowSec = now / 1000;
 		SR.applyMessage(typed, values || {}, nowSec);
 		const rgb = SR.render(parsed, { values: typed, now: nowSec });
+		drawRgb(SR, rgb);
+	});
+
+	// Real animation: play the .anim frames and, for clock scenes, overlay the
+	// time the way pixeld's clock_overlay does (5x7 font, black halo, blinking colon).
+	$effect(() => {
+		const SR = /** @type {any} */ (globalThis).ScreenRender;
+		if (!SR || !canvas || !anim) return;
 		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+		const running = anim;
+		const img = ctx.createImageData(SR.W, SR.H);
+		const start = performance.now();
+		let raf = 0;
+		const draw = () => {
+			const frame = frameAt(running, performance.now() - start);
+			for (let i = 0, j = 0; i < SR.W * SR.H; i++) {
+				img.data[j++] = frame.rgb[i * 3];
+				img.data[j++] = frame.rgb[i * 3 + 1];
+				img.data[j++] = frame.rgb[i * 3 + 2];
+				img.data[j++] = 255;
+			}
+			if (clock && running.clock) {
+				applyClockOverlay(SR, img, running.clock.cx, running.clock.cy, Date.now());
+			}
+			ctx.putImageData(img, 0, 0);
+			raf = requestAnimationFrame(draw);
+		};
+		draw();
+		return () => cancelAnimationFrame(raf);
+	});
+
+	/**
+	 * @param {any} SR
+	 * @param {Uint8ClampedArray | Uint8Array} rgb
+	 */
+	function drawRgb(SR, rgb) {
+		const ctx = canvas?.getContext('2d');
 		if (!ctx) return;
 		const img = ctx.createImageData(SR.W, SR.H);
 		for (let i = 0, j = 0; i < SR.W * SR.H; i++) {
@@ -28,7 +101,78 @@
 			img.data[j++] = 255;
 		}
 		ctx.putImageData(img, 0, 0);
-	});
+	}
+
+	/**
+	 * Glyph mask for a time string drawn at (x0, y0) in the small 5x7 font.
+	 * @param {any} SR
+	 * @param {string} str
+	 * @param {number} x0
+	 * @param {number} y0
+	 * @returns {Uint8Array}
+	 */
+	function clockMask(SR, str, x0, y0) {
+		const key = `${str}|${x0}|${y0}`;
+		const hit = clockMasks.get(key);
+		if (hit) return hit;
+		const parsed = SR.parse(
+			`PXS1\ntext ${x0} ${y0} font=small color=#ffffff "${str}"`,
+			'Clock'
+		);
+		const rgb = SR.render(parsed, {});
+		const mask = new Uint8Array(SR.W * SR.H);
+		for (let i = 0; i < mask.length; i++) {
+			if (rgb[i * 3] || rgb[i * 3 + 1] || rgb[i * 3 + 2]) mask[i] = 1;
+		}
+		if (clockMasks.size > 64) clockMasks.clear();
+		clockMasks.set(key, mask);
+		return mask;
+	}
+
+	/**
+	 * Mirrors pixeld.c clock_overlay(): centred on (cx, cy), cy-3, small font,
+	 * black 1px halo, white glyphs, colon blank on odd seconds.
+	 * @param {any} SR
+	 * @param {ImageData} img
+	 * @param {number} cx
+	 * @param {number} cy
+	 * @param {number} ms
+	 */
+	function applyClockOverlay(SR, img, cx, cy, ms) {
+		const d = new Date(ms);
+		const hh = String(d.getHours()).padStart(2, '0');
+		const mm = String(d.getMinutes()).padStart(2, '0');
+		const str = d.getSeconds() % 2 ? `${hh} ${mm}` : `${hh}:${mm}`;
+		const x0 = cx - Math.floor(SR.textWidth(str, 'small') / 2);
+		const y0 = cy - 3;
+		const W = SR.W;
+		const H = SR.H;
+		const mask = clockMask(SR, str, x0, y0);
+		/** @param {number} x @param {number} y @param {number} r @param {number} g @param {number} b */
+		const paint = (x, y, r, g, b) => {
+			if (x < 0 || y < 0 || x >= W || y >= H) return;
+			const k = (y * W + x) * 4;
+			img.data[k] = r;
+			img.data[k + 1] = g;
+			img.data[k + 2] = b;
+			img.data[k + 3] = 255;
+		};
+		for (let y = 0; y < H; y++) {
+			for (let x = 0; x < W; x++) {
+				if (!mask[y * W + x]) continue;
+				for (let oy = -1; oy <= 1; oy++) {
+					for (let ox = -1; ox <= 1; ox++) {
+						if (ox || oy) paint(x + ox, y + oy, 0, 0, 0);
+					}
+				}
+			}
+		}
+		for (let y = 0; y < H; y++) {
+			for (let x = 0; x < W; x++) {
+				if (mask[y * W + x]) paint(x, y, 255, 255, 255);
+			}
+		}
+	}
 </script>
 
 <div class="preview-frame" style:--scale={scale} title={errorText || label}>

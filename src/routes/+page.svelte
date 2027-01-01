@@ -270,6 +270,10 @@
 						{values}
 						{now}
 						scale={3}
+						animation={screen.kind === 'animation' || screen.kind === 'clock'
+							? screen.animation
+							: null}
+						clock={screen.kind === 'clock'}
 						label={`${screen.name} preview`}
 					/>
 					<div class="screen-info">
