@@ -36,6 +36,34 @@ function hostRow(y, label, key) {
   ].join("\n");
 }
 
+/** The Hostpulse rows, in panel order: label and value key. */
+export const HOSTPULSE_ROWS = [
+  ["RYZ", "hp.ryzen"],
+  ["MAC", "hp.mac-studio"],
+  ["HUB", "hp.hub"],
+  ["TNY", "hp.tiny"],
+  ["NAS", "hp.nas"],
+];
+
+// Five rows on a 32px panel: a 6px pitch leaves the 5px bar a pixel of gap.
+export const HOSTPULSE_YS = [2, 8, 14, 20, 26];
+
+/**
+ * The whole Hostpulse screen for a set of rows. Exported so db.js can name the
+ * earlier four-row layout (without NAS) as a legacy seed value to upgrade.
+ * @param {[string, string][]} rows
+ * @param {number[]} ys
+ * @returns {string}
+ */
+export function hostpulseScr(rows, ys) {
+  return [
+    "PXS1",
+    "name Hostpulse",
+    "bg #0b1220",
+    ...rows.map(([label, key], i) => hostRow(ys[i], label, key)),
+  ].join("\n");
+}
+
 /** @type {SeedScreen[]} */
 export const SEED_SCREENS = [
   {
@@ -153,15 +181,7 @@ export const SEED_SCREENS = [
     kind: "scr",
     animation: null,
     dwell_seconds: 15,
-    scr: [
-      "PXS1",
-      "name Hostpulse",
-      "bg #0b1220",
-      hostRow(3, "RYZ", "hp.ryzen"),
-      hostRow(10, "MAC", "hp.mac-studio"),
-      hostRow(17, "HUB", "hp.hub"),
-      hostRow(24, "TNY", "hp.tiny"),
-    ].join("\n"),
+    scr: hostpulseScr(HOSTPULSE_ROWS, HOSTPULSE_YS),
   },
   {
     // The linux-ci queue's agents, the same four counts as the "Buildkite

@@ -84,7 +84,8 @@ describe("seed screens", () => {
           "hp.mac-studio": 12,
           "hp.hub": 71,
           "hp.tiny": 96,
-          "hp.hosts": 4,
+          "hp.nas": 12,
+          "hp.hosts": 5,
         },
         1000,
       );
@@ -123,7 +124,8 @@ describe("seed screens", () => {
       "hp.mac-studio": 0,
       "hp.hub": 60,
       "hp.tiny": 61,
-      "hp.hosts": 4,
+      "hp.nas": 7,
+      "hp.hosts": 5,
     };
     for (const screen of SEED_SCREENS) {
       const parsed = SR.parse(previewScr(screen), screen.name);

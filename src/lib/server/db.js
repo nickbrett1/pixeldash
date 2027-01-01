@@ -3,7 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { SEED_SCREENS } from "./seed.js";
+import { HOSTPULSE_ROWS, SEED_SCREENS, hostpulseScr } from "./seed.js";
 
 /**
  * @typedef {{
@@ -89,6 +89,8 @@ const LEGACY_SEED_SCR = {
   GitHub: [
     'PXS1\nname GitHub\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "GITHUB 7D"\ntext 2 9 font=big color=#ffffff w=48 overflow=shrink "{gh.net|thousands}"\ntext 2 24 font=tiny color=#6ee7b7 "+{gh.added|thousands}"\ntext 30 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"\nspark 2 29 48 3 series=gh.series color=#7dd3fc',
   ],
+  // The Hostpulse layout before the NAS joined: four rows at the wider pitch.
+  Hostpulse: [hostpulseScr(HOSTPULSE_ROWS.slice(0, 4), [3, 10, 17, 24])],
   Traffic: [
     'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\ntext 2 10 font=big color=#ffffff "{tc.day_count}"\ntext 28 14 font=small color=#94a3b8 "/{tc.target_days}D"\nbar 2 25 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\ntext 2 29 font=tiny color=#94a3b8 "{tc.percent}% {tc.segments}SEG"',
     'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\ntext 2 10 font=big color=#ffffff "{tc.day_count}"\ntext 28 14 font=small color=#94a3b8 spacing=-1 w=24 overflow=shrink "/{tc.target_days}D"\nbar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\ntext 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"',

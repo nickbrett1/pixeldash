@@ -6,7 +6,11 @@ import {
   getScreenByName,
   updateScreen,
 } from "../src/lib/server/db.js";
-import { SEED_SCREENS } from "../src/lib/server/seed.js";
+import {
+  HOSTPULSE_ROWS,
+  SEED_SCREENS,
+  hostpulseScr,
+} from "../src/lib/server/seed.js";
 
 const buildkite = SEED_SCREENS.find((s) => s.name === "Buildkite");
 const devdash = SEED_SCREENS.find((s) => s.name === "Devdash");
@@ -78,6 +82,25 @@ describe("screen layout migration", () => {
       .prepare("SELECT COUNT(*) AS n FROM screens WHERE name = ?")
       .get("Hostpulse");
     expect(Number(rows.n)).toBe(1);
+  });
+  it("upgrades an untouched four-row Hostpulse to the five-row layout with NAS", () => {
+    const db = openDb(":memory:");
+    const before = hostpulseScr(HOSTPULSE_ROWS.slice(0, 4), [3, 10, 17, 24]);
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      before,
+      "Hostpulse",
+    );
+    migrate(db);
+    const after = getScreenByName(db, "Hostpulse");
+    expect(after.scr).toBe(hostpulse.scr);
+    expect(after.scr).toContain("hp.nas");
+    // An edited layout is the user's, not the seed's: leave it alone.
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      before + "\n",
+      "Hostpulse",
+    );
+    migrate(db);
+    expect(getScreenByName(db, "Hostpulse").scr).toBe(before + "\n");
   });
   it("inserts every screen added after the seed, including CI Agents", () => {
     const db = openDb(":memory:");
