@@ -66,7 +66,7 @@ export const SEED_SCREENS = [
       'text 2 10 font=small color=#6ee7b7 spacing=-1 w=48 overflow=shrink "{bkup.status|upper}"',
       'text 2 18 font=small color=#ffffff w=50 overflow=shrink "{bkup.age}"',
       "bar 2 25 48 2 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b",
-      'text 2 27 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"',
+      'text 2 27 font=tiny color=#94a3b8 "{bkup.repo_gb}GB"',
     ].join("\n"),
   },
   {
