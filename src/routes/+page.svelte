@@ -150,8 +150,27 @@
 	function buildStamp(iso) {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
-		return `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+		const parts = new Intl.DateTimeFormat([], {
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZoneName: 'short'
+		}).formatToParts(d);
+		const get = (/** @type {string} */ t) => parts.find((p) => p.type === t)?.value ?? '';
+		const date = `${get('year')}-${get('month')}-${get('day')}`;
+		const time = `${get('hour')}:${get('minute')}`;
+		const zone = get('timeZoneName');
+		return `${date} ${time}${zone ? ` ${zone}` : ''}`;
 	}
+
+	// Server rendering can't know the viewer's zone, so show the build stamp in
+	// the browser's local time once mounted.
+	let localBuildStamp = $state('');
+	$effect(() => {
+		localBuildStamp = buildStamp(__BUILD_TIME__);
+	});
 
 	/** @param {string} iso */
 	function timeText(iso) {
@@ -316,7 +335,7 @@
 	<footer class="foot">
 		<span class="quiet">pixeldash · live previews rendered by pixel2mqtt screenrender</span>
 		<span class="quiet"
-			>Built <time class="num" datetime={__BUILD_TIME__}>{buildStamp(__BUILD_TIME__)}</time></span
+			>Built <time class="num" datetime={__BUILD_TIME__}>{localBuildStamp || buildStamp(__BUILD_TIME__)}</time></span
 		>
 		<span class="quiet">MCP: <code>/mcp</code></span>
 	</footer>
