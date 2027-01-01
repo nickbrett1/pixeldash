@@ -233,7 +233,6 @@
 			<div class="showing">
 				{#if showing}
 					<span class="showing-name">{showing.title || showing.name}</span>
-					<span class="pill info">{showing.kind}</span>
 				{:else}
 					<span class="muted">nothing showing yet</span>
 				{/if}
@@ -315,12 +314,9 @@
 							{screen.title || screen.name}
 							{#if showing?.id === screen.id}<span class="pill ok">showing</span>{/if}
 						</div>
-						<div class="hint">
-							<span class="pill">{screen.kind}</span>
-							{#if (screen.kind === 'animation' || screen.kind === 'clock') && screen.animation}
-								· {screen.animation}
-							{/if}
-						</div>
+						{#if (screen.kind === 'animation' || screen.kind === 'clock') && screen.animation}
+							<div class="hint">{screen.animation}</div>
+						{/if}
 					</div>
 				</div>
 				<div class="screen-actions">
