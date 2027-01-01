@@ -15,6 +15,17 @@ export default defineConfig({
     },
     coverage: {
       reporter: ["lcov", "text"],
+      // screenrender.js is a vendored port of pixel2mqtt's MIT-licensed pixel
+      // renderer (byte-for-byte behaviour matters there, not our test style),
+      // so it is excluded from our own coverage thresholds.
+      // The Svelte presentation layer (the dashboard page and its preview
+      // component) is exercised by tests/smoke.test.js and the CI docker smoke
+      // test; the coverage thresholds apply to lib/server and server routes.
+      exclude: [
+        "src/lib/render/screenrender.js",
+        "src/routes/+page.svelte",
+        "src/lib/components/**",
+      ],
       thresholds: {
         statements: 80,
         branches: 50,
