@@ -58,6 +58,7 @@ describe("MCP JSON-RPC", () => {
     expect(list.result.tools.map((t) => t.name)).toEqual([
       "list_screens",
       "show_screen",
+      "step_screen",
       "push_message",
       "set_rotation",
       "get_status",

@@ -2,7 +2,7 @@
 // seconds, and handles manual stepping / pause. No I/O primitives live here —
 // callers inject the publish/show callbacks so the logic is unit-testable.
 
-const DEFAULT_MANUAL_PAUSE_MS = 60000;
+const DEFAULT_MANUAL_PAUSE_MS = 30000;
 
 /**
  * @typedef {{
@@ -28,6 +28,7 @@ export class RotationEngine {
    *   showAnimation?: (screen: RotationScreen) => Promise<void> | void,
    *   now?: () => number,
    *   manualPauseMs?: number,
+   *   getManualPauseMs?: () => number,
    *   logger?: { warn: (...args: unknown[]) => void, error: (...args: unknown[]) => void }
    * }} deps
    */
@@ -39,6 +40,8 @@ export class RotationEngine {
     this.showAnimation = deps.showAnimation || (() => {});
     this.now = deps.now || (() => Date.now());
     this.manualPauseMs = deps.manualPauseMs ?? DEFAULT_MANUAL_PAUSE_MS;
+    /** Optional live override (e.g. a setting row in the DB). */
+    this.getManualPauseMs = deps.getManualPauseMs || null;
     this.logger = deps.logger || console;
 
     /** @type {number | null} */
@@ -51,6 +54,15 @@ export class RotationEngine {
     this.timer = null;
     /** @type {Promise<void>} */
     this.queue = Promise.resolve();
+  }
+
+  /** How long a manual step/show pauses auto-rotation (ms). */
+  manualPauseDuration() {
+    if (this.getManualPauseMs) {
+      const value = Number(this.getManualPauseMs());
+      if (Number.isFinite(value) && value > 0) return value;
+    }
+    return this.manualPauseMs;
   }
 
   /** @returns {RotationScreen[]} */
@@ -87,7 +99,7 @@ export class RotationEngine {
     const now = opts.now ?? this.now();
     this.currentId = screen.id;
     this.shownAt = now;
-    this.pausedUntil = opts.manual ? now + this.manualPauseMs : 0;
+    this.pausedUntil = opts.manual ? now + this.manualPauseDuration() : 0;
     try {
       await this.publishValues(this.getValues());
     } catch (err) {
@@ -201,8 +213,8 @@ export class RotationEngine {
     return this.advance({ manual: true, direction: "prev" });
   }
 
-  /** Pause rotation for a while (default 60s). */
-  pause(ms = this.manualPauseMs, now = this.now()) {
+  /** Pause rotation for a while (default: the manual-step pause duration). */
+  pause(ms = this.manualPauseDuration(), now = this.now()) {
     this.pausedUntil = now + ms;
     return this.pausedUntil;
   }
@@ -268,6 +280,7 @@ export class RotationEngine {
       pausedRemainingSeconds: this.isPaused(now)
         ? Math.ceil((this.pausedUntil - now) / 1000)
         : 0,
+      manualPauseSeconds: Math.round(this.manualPauseDuration() / 1000),
       enabledCount: screens.length,
       totalCount: (this.getScreens() || []).length,
     };

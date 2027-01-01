@@ -18,10 +18,15 @@ MQTT commands and an MCP server to drive it.
   what's showing, the next-switch countdown and source freshness.
 - **Commands** — subscribe to `pixeldash/#`; publish to `pixeldash/command`:
   `next`, `prev`, `show <name>`, `pause`, `resume`. A manual step pauses
-  rotation for 60 s.
+  rotation for the manual-pause setting (`settings.manual_pause_seconds`,
+  default 30 s; editable in the dashboard or `PATCH /api/settings`).
+- **Pedal / HTTP** — `POST /api/step/next` and `POST /api/step/prev` step
+  through enabled screens in rotation order (the Stream Deck Foot Pedal calls
+  these with a one-line `curl`); stepping pauses auto-rotation for the
+  manual-pause setting and then resumes.
 - **MCP** — Streamable HTTP JSON-RPC at `POST /mcp` with the tools
-  `list_screens`, `show_screen`, `push_message`, `set_rotation` and
-  `get_status`.
+  `list_screens`, `show_screen`, `step_screen`, `push_message`, `set_rotation`
+  and `get_status`.
 
 ## Stack
 
@@ -38,7 +43,7 @@ src/lib/server/   db (SQLite + seed), sources (fetchers/parsers), pixel (panel
 src/lib/render/   screenrender.js — vendored pixel-exact .scr renderer
 src/lib/components/ ScreenPreview.svelte + shadcn-svelte ui/*
 src/routes/       +page.svelte (dashboard), api/* (status/screens/rotation/
-                  message), mcp/+server.js, health/+server.js
+                  step/settings/message), mcp/+server.js, health/+server.js
 src/hooks.server.js  starts the runtime once when the server boots
 tests/            fetcher parsers, rotation logic, seed screens, MCP, smoke
 ```
@@ -87,6 +92,13 @@ keeps dev HMR from starting a second rotation loop. Locally the SQLite file is
 
 ## Deploy
 
+Pedal binding on the Mac (Stream Deck Foot Pedal zones):
+
+```
+curl -fsS -X POST http://ryzen:3013/api/step/prev    # left zone
+curl -fsS -X POST http://ryzen:3013/api/step/next    # right zone
+```
+
 The container is published to GHCR by Buildkite and deployed on ryzen with
 Docker Compose (see `docker-compose.yml`), which matches the live copy in
 `/srv/docker/pixeldash/docker-compose.yml`. The service runs with host
@@ -103,7 +115,8 @@ credentials live in this repository.
 one JSON response out; notifications return 202). Tools:
 
 - `list_screens` — order, enabled, dwell, kind
-- `show_screen` `{ name | id, pause? }` — show a screen now
+- `show_screen` `{ name | id }` — show a screen now (pauses rotation briefly)
+- `step_screen` `{ direction: "next" | "prev" }` — step through enabled screens
 - `push_message` `{ message, duration?, color?, sound?, animation? }` — panel notification
 - `set_rotation` `{ paused?, pause_seconds? }` or `{ order: [names…] }`
 - `get_status` — what's showing, countdown, sources, values

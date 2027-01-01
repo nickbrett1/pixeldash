@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 // Guarded on globalThis so SvelteKit dev HMR does not start duplicate loops.
 import { readFileSync, existsSync } from "node:fs";
 import mqtt from "mqtt";
-import { openDb, listScreens, getScreenByName } from "./db.js";
+import {
+  openDb,
+  listScreens,
+  getScreenByName,
+  getManualPauseSeconds,
+} from "./db.js";
 import { SourceManager } from "./sources.js";
 import { RotationEngine } from "./rotation.js";
 import {
@@ -114,6 +119,7 @@ export function initRuntime() {
     getScreens: () => listScreens(db),
     getValues: () => sources.getValues(),
     publishValues,
+    getManualPauseMs: () => getManualPauseSeconds(db) * 1000,
     showScreen: async (screen) => {
       const scr = screen.scr;
       if (!scr) return;
@@ -219,6 +225,7 @@ export function initRuntime() {
         sources: sources.getStatus(now),
         values: sources.getValues(),
         mqttConnected: Boolean(mqttClient?.connected),
+        settings: { manualPauseSeconds: getManualPauseSeconds(db) },
       };
     },
     /** @param {{ message: string, duration?: number, color?: string, sound?: boolean, animation?: string }} opts */

@@ -314,3 +314,44 @@ export function setSetting(db, key, value) {
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(key, value, new Date().toISOString());
 }
+
+export const DEFAULT_MANUAL_PAUSE_SECONDS = 30;
+export const MANUAL_PAUSE_SECONDS_MIN = 1;
+export const MANUAL_PAUSE_SECONDS_MAX = 3600;
+
+/**
+ * Seconds a manual step (pedal/UI/MCP) pauses auto-rotation. Stored in the
+ * settings table; falls back to the default when unset or invalid.
+ * @param {DatabaseSync} db
+ * @returns {number}
+ */
+export function getManualPauseSeconds(db) {
+  const raw = getSetting(db, "manual_pause_seconds");
+  const n = Number(raw);
+  if (raw === null || !Number.isFinite(n)) return DEFAULT_MANUAL_PAUSE_SECONDS;
+  return Math.min(
+    MANUAL_PAUSE_SECONDS_MAX,
+    Math.max(MANUAL_PAUSE_SECONDS_MIN, Math.round(n)),
+  );
+}
+
+/**
+ * Persist the manual-step pause duration. Throws on an out-of-range value.
+ * @param {DatabaseSync} db
+ * @param {number} seconds
+ * @returns {number}
+ */
+export function setManualPauseSeconds(db, seconds) {
+  const n = Math.round(Number(seconds));
+  if (
+    !Number.isFinite(n) ||
+    n < MANUAL_PAUSE_SECONDS_MIN ||
+    n > MANUAL_PAUSE_SECONDS_MAX
+  ) {
+    throw new Error(
+      `manual pause must be ${MANUAL_PAUSE_SECONDS_MIN}-${MANUAL_PAUSE_SECONDS_MAX} seconds`,
+    );
+  }
+  setSetting(db, "manual_pause_seconds", String(n));
+  return n;
+}

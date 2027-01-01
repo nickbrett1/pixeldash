@@ -14,6 +14,7 @@
 	const sources = $derived(snapshot.sources || []);
 	const values = $derived(snapshot.values || {});
 	const showing = $derived(status.showing || null);
+	const manualPauseSeconds = $derived(snapshot.settings?.manualPauseSeconds ?? 30);
 
 	const secondsToNext = $derived.by(() => {
 		if (!status.nextSwitchAt) return null;
@@ -122,6 +123,24 @@
 		return act(
 			() => fetch(`/api/screens/${screen.id}/show`, { method: 'POST' }),
 			`Showing ${screen.name}`
+		);
+	}
+
+	/** @param {number | string} seconds */
+	function setManualPause(seconds) {
+		const pause = Math.round(Number(seconds));
+		if (!Number.isFinite(pause) || pause < 1 || pause > 3600) {
+			flash('Step pause must be 1–3600 seconds');
+			return;
+		}
+		return act(
+			() =>
+				fetch('/api/settings', {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ manualPauseSeconds: pause })
+				}),
+			`Step pause ${pause}s`
 		);
 	}
 
@@ -237,8 +256,23 @@
 			{#if status.paused}
 				<button class="btn primary" disabled={busy} onclick={() => rotation('resume')}>Resume</button>
 			{:else}
-				<button class="btn" disabled={busy} onclick={() => rotation('pause')}>Pause 60s</button>
+				<button class="btn" disabled={busy} onclick={() => rotation('pause')}
+					>Pause {manualPauseSeconds}s</button
+				>
 			{/if}
+			<label class="dwell">
+				<span class="micro">Step pause</span>
+				<input
+					type="text"
+					inputmode="numeric"
+					class="num dwell-input"
+					value={manualPauseSeconds}
+					disabled={busy}
+					aria-label="Manual step pause seconds"
+					onchange={(e) => setManualPause(e.currentTarget.value)}
+				/>
+				<span class="hint">sec</span>
+			</label>
 		</div>
 	</section>
 

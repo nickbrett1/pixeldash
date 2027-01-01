@@ -29,12 +29,28 @@ export const TOOLS = [
   {
     name: "show_screen",
     description:
-      "Show a screen on the pixel panel now (by name or id). Pauses automatic rotation for 60 seconds.",
+      "Show a screen on the pixel panel now (by name or id). Pauses automatic rotation briefly (manual pause setting, default 30s).",
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string", description: 'Screen name, e.g. "DeepSeek"' },
         id: { type: "number", description: "Screen id (alternative to name)" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "step_screen",
+    description:
+      "Step to the next or previous enabled screen in rotation order (same action as the pedal). Pauses automatic rotation briefly, then resumes.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        direction: {
+          type: "string",
+          enum: ["next", "prev"],
+          description: "Step direction (default next)",
+        },
       },
       additionalProperties: false,
     },
@@ -169,6 +185,24 @@ export async function callTool(runtime, name, args = {}) {
       await runtime.engine.showById(screen.id, { manual: true });
       return { ok: true, showing: runtime.engine.getStatus().showing };
     }
+    case "step_screen": {
+      const direction = String(args.direction || "next").toLowerCase();
+      if (direction !== "next" && direction !== "prev") {
+        throw new Error("direction must be next or prev");
+      }
+      const screen =
+        direction === "prev"
+          ? await runtime.engine.prev()
+          : await runtime.engine.next();
+      if (!screen) throw new Error("no enabled screens");
+      const status = runtime.engine.getStatus();
+      return {
+        ok: true,
+        direction,
+        showing: status.showing,
+        status,
+      };
+    }
     case "push_message": {
       if (!args.message || typeof args.message !== "string") {
         throw new Error("message is required");
@@ -231,6 +265,8 @@ export async function callTool(runtime, name, args = {}) {
         nextSwitchAt: snap.status?.nextSwitchAt ?? null,
         secondsToNext: snap.status?.secondsToNext ?? null,
         paused: snap.status?.paused ?? false,
+        pausedRemainingSeconds: snap.status?.pausedRemainingSeconds ?? 0,
+        manualPauseSeconds: snap.status?.manualPauseSeconds ?? null,
         mqttConnected: snap.mqttConnected,
         screens: snap.screens.map((/** @type {any} */ s) => ({
           id: s.id,
@@ -284,7 +320,7 @@ export async function handleRpcMessage(runtime, msg) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: SERVER_INFO,
           instructions:
-            "pixeldash controls a 52x32 pixel dashboard: list screens, show a screen, push a message, change rotation, read status.",
+            "pixeldash controls a 52x32 pixel dashboard: list screens, show or step screens (next/prev), push a message, change rotation, read status.",
         });
       }
       case "notifications/initialized":
