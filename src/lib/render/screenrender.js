@@ -752,5 +752,8 @@
 
   const api = { W, H, FONTS, FONT_IDS, FONT_NAMES, NAME_RE, BUILTINS, parse, render, visibility, formatText, bounds, warnings, textWidth, tokenize,
     setValue, applyMessage, valText };
-  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ScreenRender = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  // Always expose the browser global too: Vite's production bundler rewrote the
+  // old `else root.ScreenRender = api` branch so the browser global was never set.
+  if (root) root.ScreenRender = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

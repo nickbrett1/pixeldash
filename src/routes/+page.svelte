@@ -161,9 +161,12 @@
 
 <div class="shell">
 	<header class="top">
-		<div>
-			<h1 class="lede">pixeldash</h1>
-			<p class="sub-lede">52×32 pixel dashboard rotation</p>
+		<div class="brand">
+			<img class="brand-icon" src="/favicon.svg" alt="" width="40" height="40" />
+			<div>
+				<h1 class="lede">pixeldash</h1>
+				<p class="sub-lede">52×32 pixel dashboard rotation</p>
+			</div>
 		</div>
 		<div class="badges">
 			<span class={["pill", snapshot.mqttConnected ? "ok" : "bad"]}>
@@ -321,6 +324,20 @@
 		justify-content: space-between;
 		gap: 12px;
 		margin-bottom: 12px;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.brand-icon {
+		width: 40px;
+		height: 40px;
+		flex: 0 0 auto;
+		display: block;
+		border-radius: 9px;
+		box-shadow: 0 0 0 1px var(--line-strong);
 	}
 	.badges {
 		display: flex;
