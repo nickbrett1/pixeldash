@@ -1,19 +1,66 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/svelte";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/svelte";
 import Page from "../src/routes/+page.svelte";
 import { GET } from "../src/routes/health/+server.js";
 
-describe("generated app smoke test", () => {
-  it("renders the home page with the initial counter", () => {
-    render(Page);
-    expect(screen.getByText("Welcome to SvelteKit")).toBeInTheDocument();
-    expect(screen.getByRole("button").textContent).toContain("0");
+// jsdom has no canvas; the page polls /api/status on an interval, which is
+// irrelevant to the markup assertions below.
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response("{}"))),
+  );
+});
+
+const snapshot = {
+  serverTime: "2027-01-01T12:00:00.000Z",
+  mqttConnected: false,
+  status: {
+    showing: null,
+    paused: false,
+    pausedRemainingSeconds: 0,
+    enabledCount: 0,
+    totalCount: 0,
+    nextSwitchAt: null,
+  },
+  sources: [],
+  screens: [],
+  values: {},
+};
+
+describe("pixeldash dashboard smoke test", () => {
+  it("renders the dashboard header and panel status", () => {
+    render(Page, { props: { data: snapshot } });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "pixeldash",
+    );
+    expect(screen.getByText("On the panel now")).toBeInTheDocument();
+    expect(screen.getByText("MQTT offline")).toBeInTheDocument();
   });
-  it("increments the counter on click", () => {
-    render(Page);
-    const btn = screen.getByRole("button");
-    fireEvent.click(btn);
-    expect(btn.textContent).toContain("1");
+  it("lists screens with dwell and reorder controls", () => {
+    const withScreen = {
+      ...snapshot,
+      screens: [
+        {
+          id: 1,
+          name: "Lighthouse",
+          title: "Lighthouse clock",
+          kind: "animation",
+          animation: "Lighthouse",
+          enabled: true,
+          dwell_seconds: 12,
+          position: 0,
+          preview: "PXS1\nname Lighthouse\n",
+        },
+      ],
+      status: { ...snapshot.status, enabledCount: 1, totalCount: 1 },
+    };
+    render(Page, { props: { data: withScreen } });
+    expect(screen.getByText("Lighthouse clock")).toBeInTheDocument();
+    expect(screen.getByLabelText("Lighthouse dwell seconds")).toHaveValue("12");
+    expect(
+      screen.getByRole("button", { name: "Show now" }),
+    ).toBeInTheDocument();
   });
   it("health endpoint returns ok", async () => {
     const res = GET();

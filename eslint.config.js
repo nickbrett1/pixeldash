@@ -10,6 +10,7 @@ import sonarjs from "eslint-plugin-sonarjs";
 // important bug-finding and security rules we care about.
 
 export default [
+  { ignores: ["src/lib/render/**", "reports/**", "coverage/**"] },
   js.configs.recommended,
   security.configs.recommended,
   sonarjs.configs.recommended,
@@ -93,5 +94,11 @@ export default [
       // the app's lint surface; linting it fails generated projects on CI.
       ".agents/**",
     ],
+  },
+  {
+    // Pre-existing scaffold helper script; nested template literals there are
+    // intentional string formatting, not a bug.
+    files: ["scripts/ui-check.mjs"],
+    rules: { "sonarjs/no-nested-template-literals": "off" },
   },
 ];

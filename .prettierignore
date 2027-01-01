@@ -2,3 +2,6 @@
 .agents/
 coverage/
 wrangler.template.jsonc
+
+# Vendored pixel renderer (copied from pixel2mqtt)
+src/lib/render/

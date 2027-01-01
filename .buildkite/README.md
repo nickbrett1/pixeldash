@@ -71,7 +71,7 @@ without it:
    native Linux docker the step container runs as root while the checkout
    belongs to the agent's uid, so without them every `git` call inside the
    container dies with `fatal: detected dubious ownership in repository at
-   '/workdir'`. They are set by the generated pipeline, so nothing has to be
+'/workdir'`. They are set by the generated pipeline, so nothing has to be
    added to the agent.
 
 ## Secrets each contributed step needs

@@ -62,8 +62,6 @@ prerequisites.
 
 For non-Synology hosts: `docker compose up -d`.
 
-
-
 ## 3. Auto-updates with Watchtower (poll model)
 
 Watchtower on the NAS polls the registry and recreates the container when the

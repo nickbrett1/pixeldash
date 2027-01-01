@@ -26,6 +26,17 @@ services:
       MQTT_PASSWORD: ${MQTT_PASSWORD}
       PIXEL_TOPIC: ${PIXEL_TOPIC:-pixel2mqtt/pixel}
       DATABASE_PATH: ${DATABASE_PATH:-/data/pixeldash.db}
+      # Panel HTTP API used to upload .scr screens before asking MQTT to show them
+      PIXEL2MQTT_URL: ${PIXEL2MQTT_URL:-http://192.168.1.69:8466}
+      PIXEL2MQTT_DISPLAY: ${PIXEL2MQTT_DISPLAY:-ccb85e6d1db7}
+      # Source overrides (optional; defaults match the homelab)
+      # DEEPSEEK_URL: ${DEEPSEEK_URL:-http://192.168.1.69:8790/ui/widget.json}
+      # BUILDKITE_URL: ${BUILDKITE_URL:-http://192.168.1.69:8834/summary}
+      # TRAFFIC_URL: ${TRAFFIC_URL:-http://192.168.1.69:8860/retention.json}
+      # BACKUP_URL: ${BACKUP_URL:-http://192.168.1.69:3010}
+      # DEVDASH_URL: ${DEVDASH_URL:-http://100.77.144.14:3990}
+      # GITHUB_STATS_URL: ${GITHUB_STATS_URL:-https://nickbrett1.github.io/github-stats/stats}
+      # REFRESH_INTERVAL_MS: ${REFRESH_INTERVAL_MS:-30000}
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
       - "homepage.group=Services"

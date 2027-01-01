@@ -52,14 +52,17 @@
  */
 
 const DEFAULT_TIMEOUT_MS = 15000;
-const DEFAULT_PAGE_URL = 'http://127.0.0.1:4173';
+const DEFAULT_PAGE_URL = "http://127.0.0.1:4173";
 
 // Resolution order for the CDP endpoint. The OrbStack host alias is a DEFAULT,
 // not a hardcode: host.docker.internal does not resolve inside these containers
 // (`getent hosts` exits 2, Node dns gives ENOTFOUND; lookups go to the Tailscale
 // MagicDNS nameserver at 100.100.100.100). So 0.250.250.254 is the default
 // because it works here, and UI_CDP_URL overrides both.
-const DEFAULT_CDP_CANDIDATES = ['http://0.250.250.254:9222', 'http://host.docker.internal:9222'];
+const DEFAULT_CDP_CANDIDATES = [
+  "http://0.250.250.254:9222",
+  "http://host.docker.internal:9222",
+];
 
 const OVERFLOW_TOLERANCE_PX = 2;
 
@@ -101,7 +104,8 @@ const CDP_CLEANUP_TIMEOUT_MS = 2000;
 // URL, no leash) rather than widen this.
 const LOOPBACK_NAVIGATION_TIMEOUT_MS = 3000;
 
-const isLoopbackUrl = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url);
+const isLoopbackUrl = (url) =>
+  /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url);
 
 // ---------------------------------------------------------------------------
 // args
@@ -130,23 +134,49 @@ function parseArgs(argv) {
       return v;
     };
     switch (arg) {
-      case '--url': opts.url = next(); break;
-      case '--browser-url': opts.browserUrl = next(); break;
-      case '--cdp': opts.cdp = next(); break;
-      case '--expect-text': opts.expectText.push(next()); break;
-      case '--expect-selector': opts.expectSelector.push(next()); break;
-      case '--expect-status': opts.expectStatus = Number(next()); break;
-      case '--no-cdp': opts.cdpEnabled = false; break;
-      case '--timeout': opts.timeoutMs = Number(next()); break;
-      case '--strict': opts.strict = true; break;
-      case '--json': opts.jsonOnly = true; break;
-      case '-h': case '--help': opts.help = true; break;
-      default: throw new Error(`unknown argument: ${arg}`);
+      case "--url":
+        opts.url = next();
+        break;
+      case "--browser-url":
+        opts.browserUrl = next();
+        break;
+      case "--cdp":
+        opts.cdp = next();
+        break;
+      case "--expect-text":
+        opts.expectText.push(next());
+        break;
+      case "--expect-selector":
+        opts.expectSelector.push(next());
+        break;
+      case "--expect-status":
+        opts.expectStatus = Number(next());
+        break;
+      case "--no-cdp":
+        opts.cdpEnabled = false;
+        break;
+      case "--timeout":
+        opts.timeoutMs = Number(next());
+        break;
+      case "--strict":
+        opts.strict = true;
+        break;
+      case "--json":
+        opts.jsonOnly = true;
+        break;
+      case "-h":
+      case "--help":
+        opts.help = true;
+        break;
+      default:
+        throw new Error(`unknown argument: ${arg}`);
     }
   }
 
-  if (!Number.isFinite(opts.timeoutMs) || opts.timeoutMs <= 0) throw new Error('--timeout must be a positive number');
-  if (!Number.isFinite(opts.expectStatus)) throw new Error('--expect-status must be a number');
+  if (!Number.isFinite(opts.timeoutMs) || opts.timeoutMs <= 0)
+    throw new Error("--timeout must be a positive number");
+  if (!Number.isFinite(opts.expectStatus))
+    throw new Error("--expect-status must be a number");
   return opts;
 }
 
@@ -182,8 +212,12 @@ class Verdict {
     this.tier2SkipReason = null;
   }
 
-  error(code, message) { this.errors.push({ code, message }); }
-  warn(code, message) { this.warnings.push({ code, message }); }
+  error(code, message) {
+    this.errors.push({ code, message });
+  }
+  warn(code, message) {
+    this.warnings.push({ code, message });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -192,10 +226,10 @@ class Verdict {
 
 function stripTags(html) {
   return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -219,17 +253,28 @@ function selectorLooksSatisfied(html, selector) {
       : new RegExp(`\\b${m[1]}\\s*=\\s*["']${m[2]}["']`).test(html);
   }
   m = /^([a-z][\w-]*)\.([\w-]+)$/i.exec(sel);
-  if (m) return new RegExp(`<${m[1]}\\b[^>]*class\\s*=\\s*["'][^"']*\\b${m[2]}\\b`, 'i').test(html);
+  if (m)
+    return new RegExp(
+      `<${m[1]}\\b[^>]*class\\s*=\\s*["'][^"']*\\b${m[2]}\\b`,
+      "i",
+    ).test(html);
   m = /^([a-z][\w-]*)$/i.exec(sel);
-  if (m) return new RegExp(`<${m[1]}\\b`, 'i').test(html);
+  if (m) return new RegExp(`<${m[1]}\\b`, "i").test(html);
   return html.includes(sel);
 }
 
 function detectErrorPage(html) {
-  if (/data-sveltekit-error/i.test(html)) return 'data-sveltekit-error marker present';
+  if (/data-sveltekit-error/i.test(html))
+    return "data-sveltekit-error marker present";
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  if (title && /^(internal error|error|500)\b/i.test(title[1].trim())) return `error-like title "${title[1].trim()}"`;
-  if (/<h1[^>]*>\s*(internal error|something went wrong|application error)\s*<\/h1>/i.test(html)) return 'error heading in body';
+  if (title && /^(internal error|error|500)\b/i.test(title[1].trim()))
+    return `error-like title "${title[1].trim()}"`;
+  if (
+    /<h1[^>]*>\s*(internal error|something went wrong|application error)\s*<\/h1>/i.test(
+      html,
+    )
+  )
+    return "error heading in body";
   return null;
 }
 
@@ -238,7 +283,7 @@ async function runTier1(opts, verdict, deadline) {
 
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    verdict.error('timeout', 'no time budget left for tier 1');
+    verdict.error("timeout", "no time budget left for tier 1");
     return;
   }
 
@@ -246,14 +291,14 @@ async function runTier1(opts, verdict, deadline) {
   let html;
   try {
     res = await fetch(opts.url, {
-      redirect: 'follow',
+      redirect: "follow",
       signal: AbortSignal.timeout(remaining),
-      headers: { 'user-agent': 'ui-check/1 (genproj)' },
+      headers: { "user-agent": "ui-check/1 (genproj)" },
     });
     html = await res.text();
   } catch (err) {
     verdict.error(
-      'unreachable',
+      "unreachable",
       `no server answered at ${opts.url} (${err.message}); "npm run preview" serves ${DEFAULT_PAGE_URL}, and UI_BASE_URL points this check at a dev server (vite dev defaults to 5173)`,
     );
     return;
@@ -264,11 +309,18 @@ async function runTier1(opts, verdict, deadline) {
   verdict.evidence.bytes = html.length;
 
   if (res.status !== opts.expectStatus) {
-    verdict.error('bad-status', `expected HTTP ${opts.expectStatus}, got ${res.status}`);
+    verdict.error(
+      "bad-status",
+      `expected HTTP ${opts.expectStatus}, got ${res.status}`,
+    );
   }
 
   const errorPage = detectErrorPage(html);
-  if (errorPage) verdict.error('sveltekit-error', `server returned an error page: ${errorPage}`);
+  if (errorPage)
+    verdict.error(
+      "sveltekit-error",
+      `server returned an error page: ${errorPage}`,
+    );
 
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   if (title) verdict.evidence.title = title[1].trim();
@@ -280,13 +332,19 @@ async function runTier1(opts, verdict, deadline) {
 
   for (const needle of opts.expectText) {
     if (!html.includes(needle) && !text.includes(needle)) {
-      verdict.error('missing-text', `expected text not found: ${JSON.stringify(needle)}`);
+      verdict.error(
+        "missing-text",
+        `expected text not found: ${JSON.stringify(needle)}`,
+      );
     }
   }
 
   for (const selector of opts.expectSelector) {
     if (!selectorLooksSatisfied(html, selector)) {
-      verdict.error('missing-selector', `expected element not found in HTML: ${selector}`);
+      verdict.error(
+        "missing-selector",
+        `expected element not found in HTML: ${selector}`,
+      );
     }
   }
 
@@ -294,14 +352,20 @@ async function runTier1(opts, verdict, deadline) {
   // with nothing in it. Reported as a warning, not an error, because a static
   // page with an image or canvas legitimately has no text.
   if (text.length < 20 && !/<(img|canvas|svg|video)\b/i.test(html)) {
-    verdict.warn('empty-shell', `page has almost no text after tag-stripping (${text.length} chars) — is the app shell empty?`);
+    verdict.warn(
+      "empty-shell",
+      `page has almost no text after tag-stripping (${text.length} chars) — is the app shell empty?`,
+    );
   }
 
   // Hydration marker: SvelteKit inlines a script defining a __sveltekit_ symbol.
   // Absence is only meaningful when the page *is* SvelteKit, which tier 1 cannot
   // know for certain, so this is a warning.
   if (!/__sveltekit_/.test(html)) {
-    verdict.warn('no-hydration-marker', 'no __sveltekit_ hydration marker — expected for SvelteKit, ignorable for static or plain Svelte (CSR) pages');
+    verdict.warn(
+      "no-hydration-marker",
+      "no __sveltekit_ hydration marker — expected for SvelteKit, ignorable for static or plain Svelte (CSR) pages",
+    );
   }
 }
 
@@ -320,13 +384,17 @@ class CdpSession {
     this.nextId = 1;
     this.pending = new Map();
     this.listeners = [];
-    ws.addEventListener('message', (event) => this._onMessage(event));
+    ws.addEventListener("message", (event) => this._onMessage(event));
   }
 
   _onMessage(event) {
     let msg;
     try {
-      msg = JSON.parse(typeof event.data === 'string' ? event.data : Buffer.from(event.data).toString('utf8'));
+      msg = JSON.parse(
+        typeof event.data === "string"
+          ? event.data
+          : Buffer.from(event.data).toString("utf8"),
+      );
     } catch {
       return;
     }
@@ -334,14 +402,21 @@ class CdpSession {
       const { resolve, reject, timer } = this.pending.get(msg.id);
       this.pending.delete(msg.id);
       clearTimeout(timer);
-      if (msg.error) reject(new Error(`${msg.error.message}${msg.error.data ? ` (${msg.error.data})` : ''}`));
+      if (msg.error)
+        reject(
+          new Error(
+            `${msg.error.message}${msg.error.data ? ` (${msg.error.data})` : ""}`,
+          ),
+        );
       else resolve(msg.result);
       return;
     }
     if (msg.method) for (const fn of this.listeners) fn(msg);
   }
 
-  on(fn) { this.listeners.push(fn); }
+  on(fn) {
+    this.listeners.push(fn);
+  }
 
   /**
    * Send a CDP command and settle on its response, its send error, or the
@@ -352,7 +427,10 @@ class CdpSession {
   send(method, params = {}, sessionId = undefined, timeoutMs = undefined) {
     const budget = Math.max(
       1,
-      Math.min(timeoutMs ?? DEFAULT_CDP_COMMAND_TIMEOUT_MS, this.deadline - Date.now()),
+      Math.min(
+        timeoutMs ?? DEFAULT_CDP_COMMAND_TIMEOUT_MS,
+        this.deadline - Date.now(),
+      ),
     );
     return this._dispatch(method, params, sessionId, budget);
   }
@@ -375,7 +453,9 @@ class CdpSession {
       const timer = setTimeout(() => {
         if (!this.pending.has(id)) return;
         this.pending.delete(id);
-        reject(new Error(`CDP command ${method} did not respond within ${budget}ms`));
+        reject(
+          new Error(`CDP command ${method} did not respond within ${budget}ms`),
+        );
       }, budget);
       this.pending.set(id, { resolve, reject, timer });
       try {
@@ -392,28 +472,49 @@ class CdpSession {
     for (const [id, pending] of this.pending) {
       this.pending.delete(id);
       clearTimeout(pending.timer);
-      pending.reject(new Error('CDP session closed before the command responded'));
+      pending.reject(
+        new Error("CDP session closed before the command responded"),
+      );
     }
-    try { this.ws.close(); } catch { /* already gone */ }
+    try {
+      this.ws.close();
+    } catch {
+      /* already gone */
+    }
   }
 }
 
 function openWebSocket(url, timeoutMs) {
   return new Promise((resolve, reject) => {
-    if (typeof WebSocket !== 'function') {
-      reject(new Error('this Node has no global WebSocket (need Node 22+)'));
+    if (typeof WebSocket !== "function") {
+      reject(new Error("this Node has no global WebSocket (need Node 22+)"));
       return;
     }
     const ws = new WebSocket(url);
     const timer = setTimeout(() => {
-      try { ws.close(); } catch { /* ignore */ }
+      try {
+        ws.close();
+      } catch {
+        /* ignore */
+      }
       reject(new Error(`timed out opening ${url}`));
     }, timeoutMs);
-    ws.addEventListener('open', () => { clearTimeout(timer); resolve(ws); }, { once: true });
-    ws.addEventListener('error', () => {
-      clearTimeout(timer);
-      reject(new Error(`could not open ${url}`));
-    }, { once: true });
+    ws.addEventListener(
+      "open",
+      () => {
+        clearTimeout(timer);
+        resolve(ws);
+      },
+      { once: true },
+    );
+    ws.addEventListener(
+      "error",
+      () => {
+        clearTimeout(timer);
+        reject(new Error(`could not open ${url}`));
+      },
+      { once: true },
+    );
   });
 }
 
@@ -423,12 +524,24 @@ async function resolveCdpBase(opts, deadline) {
 
   for (const base of candidates) {
     const budget = Math.min(1500, deadline - Date.now());
-    if (budget <= 0) return { skipReason: 'no time budget left to probe the browser endpoint', tried };
+    if (budget <= 0)
+      return {
+        skipReason: "no time budget left to probe the browser endpoint",
+        tried,
+      };
     try {
-      const res = await fetch(`${base}/json/version`, { signal: AbortSignal.timeout(budget) });
-      if (!res.ok) { tried.push(`${base} → HTTP ${res.status}`); continue; }
+      const res = await fetch(`${base}/json/version`, {
+        signal: AbortSignal.timeout(budget),
+      });
+      if (!res.ok) {
+        tried.push(`${base} → HTTP ${res.status}`);
+        continue;
+      }
       const version = await res.json();
-      if (!version.webSocketDebuggerUrl) { tried.push(`${base} → no webSocketDebuggerUrl`); continue; }
+      if (!version.webSocketDebuggerUrl) {
+        tried.push(`${base} → no webSocketDebuggerUrl`);
+        continue;
+      }
       // The WS URL is composed from the Host header of the request that asked
       // for it, so it must be dialled on the same address it was discovered on.
       return { base, version, wsUrl: version.webSocketDebuggerUrl, tried };
@@ -436,7 +549,7 @@ async function resolveCdpBase(opts, deadline) {
       tried.push(`${base} → ${err.message}`);
     }
   }
-  return { skipReason: 'no CDP endpoint answered', tried };
+  return { skipReason: "no CDP endpoint answered", tried };
 }
 
 // ---------------------------------------------------------------------------
@@ -500,7 +613,8 @@ async function runTier2(opts, verdict, deadline) {
   }
 
   verdict.evidence.browserUrl = cdp.base;
-  verdict.evidence.browserVersion = cdp.version.Browser || cdp.version['User-Agent'] || null;
+  verdict.evidence.browserVersion =
+    cdp.version.Browser || cdp.version["User-Agent"] || null;
 
   let ws;
   try {
@@ -514,10 +628,15 @@ async function runTier2(opts, verdict, deadline) {
   let targetId = null;
 
   try {
-    const { targetId: created } = await session.send('Target.createTarget', { url: 'about:blank' });
+    const { targetId: created } = await session.send("Target.createTarget", {
+      url: "about:blank",
+    });
     targetId = created;
 
-    const { sessionId } = await session.send('Target.attachToTarget', { targetId, flatten: true });
+    const { sessionId } = await session.send("Target.attachToTarget", {
+      targetId,
+      flatten: true,
+    });
 
     const exceptions = [];
     const consoleErrors = [];
@@ -537,51 +656,62 @@ async function runTier2(opts, verdict, deadline) {
       if (!msg.method) return;
       const params = msg.params || {};
       switch (msg.method) {
-        case 'Runtime.exceptionThrown': {
+        case "Runtime.exceptionThrown": {
           const d = params.exceptionDetails || {};
-          const desc = (d.exception && (d.exception.description || d.exception.value)) || d.text || 'uncaught exception';
-          exceptions.push(String(desc).split('\n')[0].slice(0, 300));
+          const desc =
+            (d.exception && (d.exception.description || d.exception.value)) ||
+            d.text ||
+            "uncaught exception";
+          exceptions.push(String(desc).split("\n")[0].slice(0, 300));
           break;
         }
-        case 'Log.entryAdded': {
+        case "Log.entryAdded": {
           const e = params.entry || {};
-          if (e.level === 'error') consoleErrors.push(`${e.source || 'log'}: ${String(e.text || '').slice(0, 300)}`);
+          if (e.level === "error")
+            consoleErrors.push(
+              `${e.source || "log"}: ${String(e.text || "").slice(0, 300)}`,
+            );
           break;
         }
-        case 'Runtime.consoleAPICalled': {
-          if (params.type !== 'error') break;
-          const text = (params.args || []).map((a) => a.value ?? a.description ?? a.type).join(' ');
+        case "Runtime.consoleAPICalled": {
+          if (params.type !== "error") break;
+          const text = (params.args || [])
+            .map((a) => a.value ?? a.description ?? a.type)
+            .join(" ");
           consoleErrors.push(`console: ${String(text).slice(0, 300)}`);
           break;
         }
-        case 'Network.responseReceived': {
+        case "Network.responseReceived": {
           // Last Document wins, so a redirect chain resolves to the document
           // the browser actually rendered.
-          if (params.type !== 'Document' || !params.response) break;
+          if (params.type !== "Document" || !params.response) break;
           documentStatus = params.response.status;
           documentUrl = params.response.url || null;
           documentMimeType = params.response.mimeType || null;
           break;
         }
-        case 'Network.loadingFailed': {
+        case "Network.loadingFailed": {
           failedRequests.push({
-            url: params.url || params.requestId || '(unknown)',
-            error: params.errorText || 'failed',
+            url: params.url || params.requestId || "(unknown)",
+            error: params.errorText || "failed",
             type: params.type || null,
           });
           break;
         }
-        case 'Page.loadEventFired': loadFired = true; break;
-        default: break;
+        case "Page.loadEventFired":
+          loadFired = true;
+          break;
+        default:
+          break;
       }
     });
 
     // Domains BEFORE navigation — creating the target already navigated to
     // about:blank, and everything thrown during the real load must be captured.
-    await session.send('Runtime.enable', {}, sessionId);
-    await session.send('Log.enable', {}, sessionId);
-    await session.send('Network.enable', {}, sessionId);
-    await session.send('Page.enable', {}, sessionId);
+    await session.send("Runtime.enable", {}, sessionId);
+    await session.send("Log.enable", {}, sessionId);
+    await session.send("Network.enable", {}, sessionId);
+    await session.send("Page.enable", {}, sessionId);
 
     const pageUrl = opts.browserUrl || opts.url;
     // When no browser URL is supplied and the page is loopback, tier 2 loads
@@ -590,10 +720,11 @@ async function runTier2(opts, verdict, deadline) {
     // attempted with a short leash: a bounded attempt that degrades is worth
     // one cheap try, because the auto-forward is exactly the interactive
     // devcontainer case this script is written for. See LOOPBACK_NAVIGATION_TIMEOUT_MS.
-    const navigatingLoopbackInHostBrowser = !opts.browserUrl && isLoopbackUrl(opts.url);
+    const navigatingLoopbackInHostBrowser =
+      !opts.browserUrl && isLoopbackUrl(opts.url);
     if (navigatingLoopbackInHostBrowser) {
       verdict.warn(
-        'browser-url-is-loopback',
+        "browser-url-is-loopback",
         `tier 2 loaded ${pageUrl} in a host browser. That only works while VS Code forwards the container port, so this run falls back to tier 1 if the host browser cannot reach it; set --browser-url to a host-reachable URL for headless runs.`,
       );
     }
@@ -601,10 +732,12 @@ async function runTier2(opts, verdict, deadline) {
     let nav;
     try {
       nav = await session.send(
-        'Page.navigate',
+        "Page.navigate",
         { url: pageUrl },
         sessionId,
-        navigatingLoopbackInHostBrowser ? LOOPBACK_NAVIGATION_TIMEOUT_MS : undefined,
+        navigatingLoopbackInHostBrowser
+          ? LOOPBACK_NAVIGATION_TIMEOUT_MS
+          : undefined,
       );
     } catch (err) {
       // The browser accepted Page.navigate but never answered. In practice this
@@ -623,13 +756,15 @@ async function runTier2(opts, verdict, deadline) {
     }
 
     const loadDeadline = Math.min(Date.now() + 10000, deadline);
-    while (!loadFired && Date.now() < loadDeadline) await new Promise((r) => setTimeout(r, 50));
+    while (!loadFired && Date.now() < loadDeadline)
+      await new Promise((r) => setTimeout(r, 50));
 
-    if (!loadFired && failedRequests.some((r) => r.type === 'Document')) {
+    if (!loadFired && failedRequests.some((r) => r.type === "Document")) {
       // The page never loaded in the browser. That is an infrastructure gap
       // (no port forward), not a defect in the page — tier 1 already judged the
       // page itself. Say so rather than inventing a failure.
-      verdict.tier2SkipReason = 'page did not load in the host browser (likely no container→host port forward)';
+      verdict.tier2SkipReason =
+        "page did not load in the host browser (likely no container→host port forward)";
       verdict.evidence.tier2StoppedEarly = true;
       return;
     }
@@ -662,7 +797,7 @@ async function runTier2(opts, verdict, deadline) {
       verdict.tier2SkipReason =
         `tier 2 loaded a different document (HTTP ${documentStatus} from ${documentUrl || pageUrl}) ` +
         `than tier 1 (HTTP ${verdict.evidence.status} from ${opts.url}); ` +
-        'its console/network findings are not attributed to the app';
+        "its console/network findings are not attributed to the app";
       verdict.evidence.tier2StoppedEarly = true;
       return;
     }
@@ -700,7 +835,11 @@ async function runTier2(opts, verdict, deadline) {
       return out;
     })()`;
 
-    const evaluated = await session.send('Runtime.evaluate', { expression: probe, returnByValue: true, awaitPromise: true }, sessionId);
+    const evaluated = await session.send(
+      "Runtime.evaluate",
+      { expression: probe, returnByValue: true, awaitPromise: true },
+      sessionId,
+    );
     const value = evaluated.result && evaluated.result.value;
 
     verdict.tier = 2;
@@ -716,36 +855,59 @@ async function runTier2(opts, verdict, deadline) {
 
       if (value.scrollWidth - value.clientWidth > OVERFLOW_TOLERANCE_PX) {
         verdict.error(
-          'overflow',
+          "overflow",
           `horizontal overflow: scrollWidth ${value.scrollWidth} > clientWidth ${value.clientWidth}`,
         );
       }
 
       for (const sel of value.selectors || []) {
         if (sel.invalid) {
-          verdict.error('bad-selector', `"${sel.selector}" is not a valid CSS selector: ${sel.invalid}`);
+          verdict.error(
+            "bad-selector",
+            `"${sel.selector}" is not a valid CSS selector: ${sel.invalid}`,
+          );
         } else if (!sel.present) {
-          verdict.error('missing-selector', `element not present after hydration: ${sel.selector}`);
+          verdict.error(
+            "missing-selector",
+            `element not present after hydration: ${sel.selector}`,
+          );
         } else if (!sel.visible) {
           verdict.error(
-            'not-visible',
+            "not-visible",
             `${sel.selector} is in the DOM but not rendered (${sel.width}x${sel.height}, display:${sel.display}, visibility:${sel.visibility}, opacity:${sel.opacity})`,
           );
         }
       }
     }
 
-    for (const message of exceptions) verdict.error('uncaught-exception', message);
-    for (const message of consoleErrors) verdict.error('console-error', message);
+    for (const message of exceptions)
+      verdict.error("uncaught-exception", message);
+    for (const message of consoleErrors)
+      verdict.error("console-error", message);
 
-    const documentFailures = failedRequests.filter((r) => r.type === 'Document');
-    for (const failure of documentFailures) verdict.error('request-failed', `document request failed: ${failure.url} (${failure.error})`);
+    const documentFailures = failedRequests.filter(
+      (r) => r.type === "Document",
+    );
+    for (const failure of documentFailures)
+      verdict.error(
+        "request-failed",
+        `document request failed: ${failure.url} (${failure.error})`,
+      );
 
-    const subresourceFailures = failedRequests.filter((r) => r.type !== 'Document');
+    const subresourceFailures = failedRequests.filter(
+      (r) => r.type !== "Document",
+    );
     if (subresourceFailures.length) {
-      const sample = subresourceFailures.slice(0, 5).map((r) => `${r.type || 'resource'} ${r.url} (${r.error})`).join('; ');
-      if (opts.strict) verdict.error('subresource-failed', sample);
-      else verdict.warn('subresource-failed', `${subresourceFailures.length} subresource request(s) failed: ${sample}`);
+      const sample = subresourceFailures
+        .slice(0, 5)
+        .map((r) => `${r.type || "resource"} ${r.url} (${r.error})`)
+        .join("; ");
+      if (opts.strict) verdict.error("subresource-failed", sample);
+      else
+        verdict.warn(
+          "subresource-failed",
+          `${subresourceFailures.length} subresource request(s) failed: ${sample}`,
+        );
     }
 
     verdict.evidence.consoleErrors = consoleErrors.length;
@@ -754,15 +916,24 @@ async function runTier2(opts, verdict, deadline) {
   } catch (err) {
     // Anything thrown while driving CDP is our problem, not the page's. If tier 1
     // already produced a verdict, keep it and record why tier 2 stopped.
-    if (verdict.tier === 1) verdict.tier2SkipReason = `tier 2 aborted: ${err.message}`;
-    else verdict.error('cdp-failure', `could not complete the browser pass: ${err.message}`);
+    if (verdict.tier === 1)
+      verdict.tier2SkipReason = `tier 2 aborted: ${err.message}`;
+    else
+      verdict.error(
+        "cdp-failure",
+        `could not complete the browser pass: ${err.message}`,
+      );
   } finally {
     if (targetId) {
       // sendCleanup, not send: by the time we get here the deadline may already
       // be spent (that is often why we are here), and send() would clamp the
       // close to 1ms and reject into the catch below — leaving the tab behind
       // with no evidence. See CDP_CLEANUP_TIMEOUT_MS.
-      try { await session.sendCleanup('Target.closeTarget', { targetId }); } catch { /* browser may be gone */ }
+      try {
+        await session.sendCleanup("Target.closeTarget", { targetId });
+      } catch {
+        /* browser may be gone */
+      }
     }
     session.close();
   }
@@ -798,8 +969,8 @@ async function main() {
     browserUrl: verdict.evidence.browserUrl || null,
     durationMs: Date.now() - startedAt,
     summary: ok
-      ? `tier ${tier === null ? '(none)' : tier} passed${verdict.tier2SkipReason ? ` — browser pass skipped: ${verdict.tier2SkipReason}` : ''}`
-      : `tier ${tier === null ? '(none)' : tier} failed with ${verdict.errors.length} error(s)`,
+      ? `tier ${tier === null ? "(none)" : tier} passed${verdict.tier2SkipReason ? ` — browser pass skipped: ${verdict.tier2SkipReason}` : ""}`
+      : `tier ${tier === null ? "(none)" : tier} failed with ${verdict.errors.length} error(s)`,
     tier2SkipReason: verdict.tier2SkipReason,
     errors: verdict.errors,
     warnings: verdict.warnings,
@@ -810,20 +981,28 @@ async function main() {
     process.stdout.write(`${JSON.stringify(report)}\n`);
   } else {
     const lines = [];
-    lines.push(`${ok ? 'PASS' : 'FAIL'}  tier ${tier === null ? 'none' : tier}  ${opts.url}  (${report.durationMs}ms)`);
-    if (verdict.evidence.title) lines.push(`  title: ${verdict.evidence.title}`);
-    for (const e of verdict.errors) lines.push(`  ERROR  ${e.code}: ${e.message}`);
-    for (const w of verdict.warnings) lines.push(`  warn   ${w.code}: ${w.message}`);
-    if (verdict.tier2SkipReason) lines.push(`  note   browser pass skipped: ${verdict.tier2SkipReason}`);
+    lines.push(
+      `${ok ? "PASS" : "FAIL"}  tier ${tier === null ? "none" : tier}  ${opts.url}  (${report.durationMs}ms)`,
+    );
+    if (verdict.evidence.title)
+      lines.push(`  title: ${verdict.evidence.title}`);
+    for (const e of verdict.errors)
+      lines.push(`  ERROR  ${e.code}: ${e.message}`);
+    for (const w of verdict.warnings)
+      lines.push(`  warn   ${w.code}: ${w.message}`);
+    if (verdict.tier2SkipReason)
+      lines.push(`  note   browser pass skipped: ${verdict.tier2SkipReason}`);
     lines.push(`  ${JSON.stringify(report)}`);
-    process.stdout.write(`${lines.join('\n')}\n`);
+    process.stdout.write(`${lines.join("\n")}\n`);
   }
 
   return ok ? 0 : 1;
 }
 
 main()
-  .then((code) => { process.exitCode = code; })
+  .then((code) => {
+    process.exitCode = code;
+  })
   .catch((err) => {
     process.stderr.write(`ui-check: ${err.message}\n`);
     process.exitCode = 2;

@@ -1,24 +1,512 @@
 <script>
-	let count = $state(0);
+	import ScreenPreview from '$lib/components/ScreenPreview.svelte';
 
-	function increment() {
-		count += 1;
+	let { data } = $props();
+
+	/** @type {any} */
+	let snapshot = $state(data);
+	let now = $state(Date.now());
+	let busy = $state(false);
+	let message = $state('');
+
+	const status = $derived(snapshot.status || {});
+	const screens = $derived(snapshot.screens || []);
+	const sources = $derived(snapshot.sources || []);
+	const values = $derived(snapshot.values || {});
+	const showing = $derived(status.showing || null);
+
+	const secondsToNext = $derived.by(() => {
+		if (!status.nextSwitchAt) return null;
+		return Math.max(0, Math.ceil((Date.parse(status.nextSwitchAt) - now) / 1000));
+	});
+
+	async function refresh() {
+		try {
+			const res = await fetch('/api/status', { cache: 'no-store' });
+			if (res.ok) snapshot = await res.json();
+		} catch {
+			// transient poll failure: keep last state
+		}
+	}
+
+	$effect(() => {
+		const tick = setInterval(() => {
+			now = Date.now();
+		}, 1000);
+		const poll = setInterval(refresh, 2000);
+		return () => {
+			clearInterval(tick);
+			clearInterval(poll);
+		};
+	});
+
+	/** @param {string} text */
+	function flash(text) {
+		message = text;
+		setTimeout(() => {
+			if (message === text) message = '';
+		}, 2500);
+	}
+
+	/** @param {() => Promise<Response>} fn @param {string} okText */
+	async function act(fn, okText) {
+		if (busy) return;
+		busy = true;
+		try {
+			const res = await fn();
+			if (!res.ok) {
+				const body = await res.json().catch(() => ({}));
+				flash(body.error || `Request failed (${res.status})`);
+			} else if (okText) {
+				flash(okText);
+			}
+			await refresh();
+		} catch (err) {
+			flash(err instanceof Error ? err.message : 'Request failed');
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** @param {any} screen */
+	/** @param {any} screen @param {boolean} enabled */
+	function setEnabled(screen, enabled) {
+		return act(
+			() =>
+				fetch(`/api/screens/${screen.id}`, {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ enabled })
+				}),
+			enabled ? `${screen.name} enabled` : `${screen.name} disabled`
+		);
+	}
+
+	/** @param {any} screen @param {number} seconds */
+	function setDwell(screen, seconds) {
+		const dwell = Math.round(Number(seconds));
+		if (!Number.isFinite(dwell) || dwell < 2 || dwell > 3600) {
+			flash('Dwell must be 2–3600 seconds');
+			return;
+		}
+		return act(
+			() =>
+				fetch(`/api/screens/${screen.id}`, {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ dwell_seconds: dwell })
+				}),
+			`${screen.name} dwell ${dwell}s`
+		);
+	}
+
+	/** @param {number} index @param {number} direction */
+	function move(index, direction) {
+		const target = index + direction;
+		if (target < 0 || target >= screens.length) return;
+		const ids = screens.map((/** @type {any} */ s) => s.id);
+		[ids[index], ids[target]] = [ids[target], ids[index]];
+		return act(
+			() =>
+				fetch('/api/screens/reorder', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ ids })
+				}),
+			'Order updated'
+		);
+	}
+
+	/** @param {any} screen */
+	function showNow(screen) {
+		return act(
+			() => fetch(`/api/screens/${screen.id}/show`, { method: 'POST' }),
+			`Showing ${screen.name}`
+		);
+	}
+
+	/** @param {'next'|'prev'|'pause'|'resume'} action */
+	function rotation(action) {
+		return act(
+			() =>
+				fetch('/api/rotation', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ action })
+				}),
+			`Rotation: ${action}`
+		);
+	}
+
+	/** @param {number | null} ageSeconds */
+	function ageText(ageSeconds) {
+		if (ageSeconds === null || ageSeconds === undefined) return 'never';
+		if (ageSeconds < 60) return `${ageSeconds}s ago`;
+		if (ageSeconds < 3600) return `${Math.floor(ageSeconds / 60)}m ago`;
+		return `${Math.floor(ageSeconds / 3600)}h ago`;
+	}
+
+	/** @param {string} iso */
+	function timeText(iso) {
+		if (!iso) return '—';
+		const d = new Date(iso);
+		return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 	}
 </script>
 
-<!--
-  The title belongs to the route, not to app.html. `app.html` is shared by
-  every route, so a static <title> there would duplicate with any page that
-  later sets its own title via <svelte:head>. Per-route ownership scales; a
-  shared static title does not.
--->
 <svelte:head>
 	<title>pixeldash</title>
+	<meta name="description" content="Pixel dashboard control: rotation, screens and data sources" />
 </svelte:head>
 
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://kit.svelte.dev">kit.svelte.dev</a> to read the documentation</p>
+<div class="shell">
+	<header class="top">
+		<div>
+			<h1 class="lede">pixeldash</h1>
+			<p class="sub-lede">52×32 pixel dashboard rotation</p>
+		</div>
+		<div class="badges">
+			<span class={["pill", snapshot.mqttConnected ? "ok" : "bad"]}>
+				MQTT {snapshot.mqttConnected ? 'connected' : 'offline'}
+			</span>
+			{#if status.paused}
+				<span class="pill warn">paused {status.pausedRemainingSeconds}s</span>
+			{/if}
+		</div>
+	</header>
 
-<button onclick={increment}>
-	Clicks: {count}
-</button>
+	{#if message}
+		<div class="notice info flash">{message}</div>
+	{/if}
+
+	<section class="card status-card" aria-label="Panel status">
+		<div class="now">
+			<div class="micro">On the panel now</div>
+			<div class="showing">
+				{#if showing}
+					<span class="showing-name">{showing.title || showing.name}</span>
+					<span class="pill info">{showing.kind}</span>
+				{:else}
+					<span class="muted">nothing showing yet</span>
+				{/if}
+			</div>
+			<div class="hint">
+				{#if status.paused}
+					Rotation paused — resumes in {status.pausedRemainingSeconds}s
+				{:else if secondsToNext !== null}
+					Next switch in <span class="num">{secondsToNext}s</span>
+					{#if status.nextSwitchAt}({timeText(status.nextSwitchAt)}){/if}
+				{:else}
+					No next switch scheduled
+				{/if}
+				· {status.enabledCount ?? 0}/{status.totalCount ?? 0} screens enabled
+			</div>
+		</div>
+		<div class="controls">
+			<button class="btn" disabled={busy} onclick={() => rotation('prev')}>◀ Prev</button>
+			<button class="btn" disabled={busy} onclick={() => rotation('next')}>Next ▶</button>
+			{#if status.paused}
+				<button class="btn primary" disabled={busy} onclick={() => rotation('resume')}>Resume</button>
+			{:else}
+				<button class="btn" disabled={busy} onclick={() => rotation('pause')}>Pause 60s</button>
+			{/if}
+		</div>
+	</section>
+
+	<h2 class="section-title">Data sources</h2>
+	<div class="sources">
+		{#each sources as source (source.key)}
+			<div class={["card source", !source.ok && "bad"]}>
+				<div class="source-head">
+					<span class="source-label">{source.label}</span>
+					<span class={["pill", source.ok && source.fetchedAt ? "ok" : "bad"]}>
+						{source.ok ? ageText(source.ageSeconds) : 'error'}
+					</span>
+				</div>
+				{#if source.lastError}
+					<div class="source-error" title={source.lastError}>{source.lastError}</div>
+				{/if}
+			</div>
+		{/each}
+	</div>
+
+	<h2 class="section-title">Screens · rotation order</h2>
+	<div class="screens">
+		{#each screens as screen, index (screen.id)}
+			<article class={["card screen-card", !screen.enabled && "disabled", showing?.id === screen.id && "current"]}>
+				<div class="screen-top">
+					<span class="order num">{index + 1}</span>
+					<ScreenPreview
+						scr={screen.preview || screen.scr || ''}
+						{values}
+						{now}
+						scale={3}
+						label={`${screen.name} preview`}
+					/>
+					<div class="screen-info">
+						<div class="screen-title">
+							{screen.title || screen.name}
+							{#if showing?.id === screen.id}<span class="pill ok">showing</span>{/if}
+						</div>
+						<div class="hint">
+							<span class="pill">{screen.kind}</span>
+							{#if screen.kind === 'animation' && screen.animation}
+								· {screen.animation}
+							{/if}
+						</div>
+					</div>
+				</div>
+				<div class="screen-actions">
+					<label class="dwell">
+						<span class="micro">Dwell</span>
+						<input
+							type="text"
+							inputmode="numeric"
+							class="num dwell-input"
+							value={screen.dwell_seconds}
+							disabled={busy}
+							aria-label={`${screen.name} dwell seconds`}
+							onchange={(e) => setDwell(screen, Number(e.currentTarget.value))}
+						/>
+						<span class="hint">sec</span>
+					</label>
+					<label class="toggle">
+						<input
+							type="checkbox"
+							checked={screen.enabled}
+							disabled={busy}
+							onchange={(e) => setEnabled(screen, e.currentTarget.checked)}
+						/>
+						<span class="micro">Enabled</span>
+					</label>
+					<div class="move-buttons">
+						<button
+							class="btn"
+							disabled={busy || index === 0}
+							aria-label={`Move ${screen.name} up`}
+							onclick={() => move(index, -1)}>▲</button
+						>
+						<button
+							class="btn"
+							disabled={busy || index === screens.length - 1}
+							aria-label={`Move ${screen.name} down`}
+							onclick={() => move(index, 1)}>▼</button
+						>
+					</div>
+					<button
+						class="btn primary"
+						disabled={busy || !screen.enabled}
+						onclick={() => showNow(screen)}>Show now</button
+					>
+				</div>
+			</article>
+		{/each}
+	</div>
+
+	<footer class="foot">
+		<span class="quiet">pixeldash · live previews rendered by pixel2mqtt screenrender</span>
+		<span class="quiet">MCP: <code>/mcp</code></span>
+	</footer>
+</div>
+
+<style>
+	.shell {
+		max-width: 68rem;
+		margin: 0 auto;
+		padding: calc(14px + var(--safe-top)) 14px calc(24px + var(--safe-bottom));
+	}
+	.top {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+	.badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		justify-content: flex-end;
+	}
+	.status-card {
+		padding: 12px 14px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.now {
+		min-width: 0;
+		flex: 1 1 240px;
+	}
+	.showing {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 2px 0 4px;
+	}
+	.showing-name {
+		font-size: 17px;
+		font-weight: 650;
+		color: var(--ink);
+	}
+	.controls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.btn {
+		background: transparent;
+		color: var(--ink-dim);
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-sm);
+		padding: 6px 12px;
+		font: inherit;
+		font-size: 12.5px;
+		cursor: pointer;
+	}
+	.btn:hover:not(:disabled) {
+		background: var(--bg-hover);
+		color: var(--ink);
+	}
+	.btn:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.btn.primary {
+		background: var(--accent-soft);
+		border-color: rgba(125, 211, 252, 0.4);
+		color: var(--accent);
+	}
+	.sources {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+		gap: 8px;
+	}
+	.source {
+		padding: 8px 10px;
+		min-width: 0;
+	}
+	.source.bad {
+		border-color: rgba(248, 113, 113, 0.35);
+	}
+	.source-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+	}
+	.source-label {
+		font-size: 12px;
+		color: var(--ink-dim);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.source-error {
+		margin-top: 4px;
+		font-size: 10.5px;
+		color: var(--bad);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.screens {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.screen-card {
+		padding: 10px 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.screen-card.current {
+		border-color: rgba(125, 211, 252, 0.45);
+		box-shadow: 0 0 0 1px var(--accent-soft);
+	}
+	.screen-card.disabled {
+		opacity: 0.6;
+	}
+	.screen-top {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.order {
+		width: 20px;
+		flex: 0 0 auto;
+		color: var(--ink-faint);
+		font-size: 12px;
+		text-align: center;
+	}
+	.screen-info {
+		min-width: 0;
+		flex: 1;
+	}
+	.screen-title {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--ink);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.screen-actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+	.dwell,
+	.toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.dwell-input {
+		width: 52px;
+		text-align: right;
+		padding: 4px 6px;
+		background: var(--bg-sunken);
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-sm);
+		color: var(--ink);
+		font-size: 13px;
+	}
+	.toggle input {
+		accent-color: var(--accent);
+		width: 16px;
+		height: 16px;
+	}
+	.move-buttons {
+		display: inline-flex;
+		gap: 4px;
+	}
+	.move-buttons .btn {
+		padding: 4px 9px;
+	}
+	.flash {
+		margin-bottom: 10px;
+	}
+	.foot {
+		margin-top: 18px;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 10.5px;
+	}
+	@media (max-width: 600px) {
+		.shell {
+			padding-left: 10px;
+			padding-right: 10px;
+		}
+		.screen-actions {
+			gap: 8px;
+		}
+	}
+</style>
