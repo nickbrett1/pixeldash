@@ -89,6 +89,22 @@ const LEGACY_SEED_SCR = {
   GitHub: [
     'PXS1\nname GitHub\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "GITHUB 7D"\ntext 2 9 font=big color=#ffffff w=48 overflow=shrink "{gh.net|thousands}"\ntext 2 24 font=tiny color=#6ee7b7 "+{gh.added|thousands}"\ntext 30 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"\nspark 2 29 48 3 series=gh.series color=#7dd3fc',
   ],
+  // The CI Agents header read "CI" before it was renamed to "BK" (Buildkite).
+  "CI Agents": [
+    [
+      "PXS1",
+      "name CI Agents",
+      "bg #0b1220",
+      'text 1 1 font=tiny color=#7dd3fc "CI"',
+      'text 18 1 font=tiny color=#94a3b8 w=33 align=right overflow=shrink "{bk.agents} AGENTS"',
+      'text 2 9 font=big color=#6ee7b7 w=15 overflow=shrink "{bk.idle}"',
+      'text 19 9 font=big color=#7dd3fc w=15 overflow=shrink "{bk.running}"',
+      'text 36 9 font=big color="bk.waiting>0:#fbbf24;#6ee7b7" w=15 overflow=shrink "{bk.waiting}"',
+      'text 2 25 font=tiny color=#6ee7b7 "IDLE"',
+      'text 19 25 font=tiny color=#7dd3fc "RUN"',
+      'text 36 25 font=tiny color=#fbbf24 "WAIT"',
+    ].join("\n"),
+  ],
   // The Hostpulse layout before the NAS joined: four rows at the wider pitch.
   Hostpulse: [hostpulseScr(HOSTPULSE_ROWS.slice(0, 4), [3, 10, 17, 24])],
   Traffic: [

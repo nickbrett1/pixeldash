@@ -197,7 +197,7 @@ export const SEED_SCREENS = [
       "PXS1",
       "name CI Agents",
       "bg #0b1220",
-      'text 1 1 font=tiny color=#7dd3fc "CI"',
+      'text 1 1 font=tiny color=#7dd3fc "BK"',
       'text 18 1 font=tiny color=#94a3b8 w=33 align=right overflow=shrink "{bk.agents} AGENTS"',
       'text 2 9 font=big color=#6ee7b7 w=15 overflow=shrink "{bk.idle}"',
       'text 19 9 font=big color=#7dd3fc w=15 overflow=shrink "{bk.running}"',

@@ -44,6 +44,17 @@ const LEGACY_TRAFFIC =
   "bar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\n" +
   'text 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"';
 
+// The CI Agents header read "CI" before it became "BK" (Buildkite).
+const LEGACY_CI_AGENTS =
+  'PXS1\nname CI Agents\nbg #0b1220\ntext 1 1 font=tiny color=#7dd3fc "CI"\n' +
+  'text 18 1 font=tiny color=#94a3b8 w=33 align=right overflow=shrink "{bk.agents} AGENTS"\n' +
+  'text 2 9 font=big color=#6ee7b7 w=15 overflow=shrink "{bk.idle}"\n' +
+  'text 19 9 font=big color=#7dd3fc w=15 overflow=shrink "{bk.running}"\n' +
+  'text 36 9 font=big color="bk.waiting>0:#fbbf24;#6ee7b7" w=15 overflow=shrink "{bk.waiting}"\n' +
+  'text 2 25 font=tiny color=#6ee7b7 "IDLE"\n' +
+  'text 19 25 font=tiny color=#7dd3fc "RUN"\n' +
+  'text 36 25 font=tiny color=#fbbf24 "WAIT"';
+
 describe("screen layout migration", () => {
   it("upgrades untouched legacy seed scr and keeps customised screens", () => {
     const db = openDb(":memory:");
@@ -101,6 +112,25 @@ describe("screen layout migration", () => {
     );
     migrate(db);
     expect(getScreenByName(db, "Hostpulse").scr).toBe(before + "\n");
+  });
+  it("replaces the CI Agents CI header with BK", () => {
+    const db = openDb(":memory:");
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      LEGACY_CI_AGENTS,
+      "CI Agents",
+    );
+    migrate(db);
+    const after = getScreenByName(db, "CI Agents");
+    expect(after.scr).toBe(ciAgents.scr);
+    expect(after.scr).not.toContain('"CI"');
+    expect(after.scr).toContain('"BK"');
+    // An edited layout is the user's: leave it alone.
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      LEGACY_CI_AGENTS + "\n",
+      "CI Agents",
+    );
+    migrate(db);
+    expect(getScreenByName(db, "CI Agents").scr).toBe(LEGACY_CI_AGENTS + "\n");
   });
   it("inserts every screen added after the seed, including CI Agents", () => {
     const db = openDb(":memory:");
