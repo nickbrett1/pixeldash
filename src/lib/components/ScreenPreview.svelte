@@ -129,9 +129,12 @@
 		return mask;
 	}
 
+	const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 	/**
-	 * Mirrors pixeld.c clock_overlay(): centred on (cx, cy), cy-3, small font,
-	 * black 1px halo, white glyphs, colon blank on odd seconds.
+	 * Mirrors pixeld.c clock_overlay(): HH:MM centred on (cx, cy) at cy-3 and the
+	 * weekday + day of month below it at cy+5, small 5x7 font, black 1px halo,
+	 * white glyphs, colon blank on odd seconds.
 	 * @param {any} SR
 	 * @param {ImageData} img
 	 * @param {number} cx
@@ -143,8 +146,21 @@
 		const hh = String(d.getHours()).padStart(2, '0');
 		const mm = String(d.getMinutes()).padStart(2, '0');
 		const str = d.getSeconds() % 2 ? `${hh} ${mm}` : `${hh}:${mm}`;
+		paintOutlined(SR, img, str, cx, cy - 3);
+		const dateStr = `${WEEKDAYS[d.getDay()]} ${d.getDate()}`;
+		if (cy + 5 + 7 <= SR.H) paintOutlined(SR, img, dateStr, cx, cy + 5);
+	}
+
+	/**
+	 * Draw a 5x7 string centred on cx at y, black halo then white glyphs.
+	 * @param {any} SR
+	 * @param {ImageData} img
+	 * @param {string} str
+	 * @param {number} cx
+	 * @param {number} y0
+	 */
+	function paintOutlined(SR, img, str, cx, y0) {
 		const x0 = cx - Math.floor(SR.textWidth(str, 'small') / 2);
-		const y0 = cy - 3;
 		const W = SR.W;
 		const H = SR.H;
 		const mask = clockMask(SR, str, x0, y0);
