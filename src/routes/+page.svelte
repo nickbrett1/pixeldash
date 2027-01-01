@@ -468,14 +468,31 @@
 		gap: 8px;
 	}
 	.screen-card {
+		position: relative;
 		padding: 10px 12px;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
 	}
+	/* The screen on the panel gets a thick accent bar down its left edge plus a
+	   brighter border and a wash of accent, so it is obvious at a glance. */
 	.screen-card.current {
-		border-color: rgba(125, 211, 252, 0.45);
-		box-shadow: 0 0 0 1px var(--accent-soft);
+		padding-left: 17px;
+		border-color: rgba(125, 211, 252, 0.55);
+		background:
+			linear-gradient(90deg, rgba(125, 211, 252, 0.1), transparent 45%),
+			var(--bg-raised);
+		box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.3);
+	}
+	.screen-card.current::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: 0;
+		width: 5px;
+		background: var(--accent);
+		border-radius: var(--radius) 0 0 var(--radius);
 	}
 	.screen-card.disabled {
 		opacity: 0.6;
