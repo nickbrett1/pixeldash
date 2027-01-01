@@ -147,6 +147,13 @@
 	}
 
 	/** @param {string} iso */
+	function buildStamp(iso) {
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return iso;
+		return `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+	}
+
+	/** @param {string} iso */
 	function timeText(iso) {
 		if (!iso) return '—';
 		const d = new Date(iso);
@@ -308,6 +315,9 @@
 
 	<footer class="foot">
 		<span class="quiet">pixeldash · live previews rendered by pixel2mqtt screenrender</span>
+		<span class="quiet"
+			>Built <time class="num" datetime={__BUILD_TIME__}>{buildStamp(__BUILD_TIME__)}</time></span
+		>
 		<span class="quiet">MCP: <code>/mcp</code></span>
 	</footer>
 </div>

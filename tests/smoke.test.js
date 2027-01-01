@@ -36,6 +36,7 @@ describe("pixeldash dashboard smoke test", () => {
     );
     expect(screen.getByText("On the panel now")).toBeInTheDocument();
     expect(screen.getByText("MQTT offline")).toBeInTheDocument();
+    expect(screen.getByText(/Built/)).toBeInTheDocument();
   });
   it("lists screens with dwell and reorder controls", () => {
     const withScreen = {

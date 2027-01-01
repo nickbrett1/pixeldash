@@ -4,6 +4,11 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // Baked into the bundle at build time so the footer can show which build the
+  // UI is serving. Evaluated once per build (and once per dev/test startup).
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [sveltekit(), svelteTesting(), tailwindcss()],
   test: {
     environment: "jsdom",
