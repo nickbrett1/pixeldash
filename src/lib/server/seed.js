@@ -163,6 +163,30 @@ export const SEED_SCREENS = [
       hostRow(24, "TNY", "hp.tiny"),
     ].join("\n"),
   },
+  {
+    // The linux-ci queue's agents, the same four counts as the "Buildkite
+    // Queue" tile on ryzen's gethomepage: how many agents are attached, how
+    // many are idle, and what the queue holds. Waiting is the alarm number,
+    // so it turns amber the moment a job is queued (waiting>0).
+    name: "CI Agents",
+    title: "Buildkite agents",
+    kind: "scr",
+    animation: null,
+    dwell_seconds: 15,
+    scr: [
+      "PXS1",
+      "name CI Agents",
+      "bg #0b1220",
+      'text 1 1 font=tiny color=#7dd3fc "CI"',
+      'text 18 1 font=tiny color=#94a3b8 w=33 align=right overflow=shrink "{bk.agents} AGENTS"',
+      'text 2 9 font=big color=#6ee7b7 w=15 overflow=shrink "{bk.idle}"',
+      'text 19 9 font=big color=#7dd3fc w=15 overflow=shrink "{bk.running}"',
+      'text 36 9 font=big color="bk.waiting>0:#fbbf24;#6ee7b7" w=15 overflow=shrink "{bk.waiting}"',
+      'text 2 25 font=tiny color=#6ee7b7 "IDLE"',
+      'text 19 25 font=tiny color=#7dd3fc "RUN"',
+      'text 36 25 font=tiny color=#fbbf24 "WAIT"',
+    ].join("\n"),
+  },
 ];
 
 /**

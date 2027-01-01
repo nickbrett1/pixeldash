@@ -96,8 +96,12 @@ const LEGACY_SEED_SCR = {
 };
 
 // Screens that did not exist when earlier versions seeded the database;
-// migrate inserts them when no screen of that name is present.
-const NEW_SCREENS = SEED_SCREENS.filter((s) => s.name === "Hostpulse");
+// migrate inserts them when no screen of that name is present. Add a name here
+// when a screen is added to SEED_SCREENS, so deployed databases pick it up.
+const NEW_SCREEN_NAMES = ["Hostpulse", "CI Agents"];
+const NEW_SCREENS = SEED_SCREENS.filter((s) =>
+  NEW_SCREEN_NAMES.includes(s.name),
+);
 
 /**
  * In-place migrations for databases created by earlier versions.

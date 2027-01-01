@@ -32,7 +32,7 @@ vm.runInNewContext(src, sandbox);
 const SR = sandbox.module.exports;
 
 describe("seed screens", () => {
-  it("seeds the required eight screens in order", () => {
+  it("seeds the required nine screens in order", () => {
     expect(SEED_SCREENS.map((s) => s.name)).toEqual([
       "Lighthouse",
       "DeepSeek",
@@ -42,6 +42,7 @@ describe("seed screens", () => {
       "GitHub",
       "Traffic",
       "Hostpulse",
+      "CI Agents",
     ]);
     expect(SEED_SCREENS[0].kind).toBe("clock");
     expect(SEED_SCREENS[0].animation).toBe("Lighthouse");
@@ -60,6 +61,10 @@ describe("seed screens", () => {
           "ds.balance": 7.71,
           "bk.passed": 42,
           "bk.failed": 2,
+          "bk.agents": 4,
+          "bk.idle": 3,
+          "bk.running": 1,
+          "bk.waiting": 0,
           "bkup.status": "Backed up",
           "bkup.age": "1h 35m",
           "bkup.repo_gb": 281,
@@ -95,6 +100,10 @@ describe("seed screens", () => {
       "ds.balance": 7.23,
       "bk.passed": 43,
       "bk.failed": 1,
+      "bk.agents": 4,
+      "bk.idle": 3,
+      "bk.running": 1,
+      "bk.waiting": 0,
       "bkup.status": "Backed up",
       "bkup.age": "2h 34m",
       "bkup.repo_gb": 281,

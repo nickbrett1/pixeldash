@@ -58,6 +58,11 @@ export function parseBuildkite(data) {
       "bk.pipelines": num(d.pipelines),
       "bk.failed_list": failed.join(",").slice(0, 63),
       "bk.failed_count": failed.length,
+      // linux-ci queue counts, folded into the same summary by buildkite-status
+      "bk.agents": num(d.agents),
+      "bk.idle": num(d.idle),
+      "bk.running": num(d.running),
+      "bk.waiting": num(d.waiting),
     },
   };
 }

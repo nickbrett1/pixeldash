@@ -13,6 +13,7 @@ const devdash = SEED_SCREENS.find((s) => s.name === "Devdash");
 const backup = SEED_SCREENS.find((s) => s.name === "Backup");
 const traffic = SEED_SCREENS.find((s) => s.name === "Traffic");
 const hostpulse = SEED_SCREENS.find((s) => s.name === "Hostpulse");
+const ciAgents = SEED_SCREENS.find((s) => s.name === "CI Agents");
 
 const LEGACY_BUILDKITE =
   'PXS1\nname Buildkite\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BUILDKITE"\n' +
@@ -77,5 +78,22 @@ describe("screen layout migration", () => {
       .prepare("SELECT COUNT(*) AS n FROM screens WHERE name = ?")
       .get("Hostpulse");
     expect(Number(rows.n)).toBe(1);
+  });
+  it("inserts every screen added after the seed, including CI Agents", () => {
+    const db = openDb(":memory:");
+    db.prepare("DELETE FROM screens WHERE name IN (?, ?)").run(
+      "Hostpulse",
+      "CI Agents",
+    );
+    migrate(db);
+    expect(getScreenByName(db, "Hostpulse").scr).toBe(hostpulse.scr);
+    expect(getScreenByName(db, "CI Agents").scr).toBe(ciAgents.scr);
+    // Appended, not spliced in ahead of the screens that were already there.
+    const order = db
+      .prepare("SELECT name FROM screens ORDER BY sort_order")
+      .all()
+      .map((r) => r.name);
+    expect(order.indexOf("CI Agents")).toBe(order.length - 1);
+    expect(order.indexOf("Hostpulse")).toBe(order.length - 2);
   });
 });

@@ -47,6 +47,23 @@ describe("fetcher parsers", () => {
       "bk.failed_list": "a,b",
     });
   });
+  it("parses the linux-ci queue counts buildkite-status folds into the summary", () => {
+    const v = parseBuildkite({
+      agents: 4,
+      idle: 3,
+      running: 1,
+      waiting: 0,
+    }).values;
+    expect(v).toMatchObject({
+      "bk.agents": 4,
+      "bk.idle": 3,
+      "bk.running": 1,
+      "bk.waiting": 0,
+    });
+    // A summary from a buildkite-status that predates the counts reads 0, not
+    // undefined, so the screen has a number to draw either way.
+    expect(parseBuildkite({ passed: 1 }).values["bk.agents"]).toBe(0);
+  });
   it("parses traffic retention", () => {
     const v = parseTraffic({
       days: "14 / 90",
