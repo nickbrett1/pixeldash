@@ -85,6 +85,8 @@ const LEGACY_SEED_SCR = {
   ],
   Devdash: [
     'PXS1\nname Devdash\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEVDASH"\ntext 2 10 font=big color=#ffffff "{dd.running}"\ntext 16 14 font=small color=#94a3b8 "RUNNING"\nbar 2 26 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b\ntext 2 30 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
+    // The bottom line repeated the container count that RUNNING already shows.
+    'PXS1\nname Devdash\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEVDASH"\ntext 2 10 font=big color=#ffffff "{dd.running}"\ntext 16 14 font=small color=#94a3b8 spacing=-1 w=36 overflow=shrink "RUNNING"\nbar 2 24 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b\ntext 2 27 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
   ],
   GitHub: [
     'PXS1\nname GitHub\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "GITHUB 7D"\ntext 2 9 font=big color=#ffffff w=48 overflow=shrink "{gh.net|thousands}"\ntext 2 24 font=tiny color=#6ee7b7 "+{gh.added|thousands}"\ntext 30 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"\nspark 2 29 48 3 series=gh.series color=#7dd3fc',

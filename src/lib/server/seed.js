@@ -138,7 +138,7 @@ export const SEED_SCREENS = [
       'text 2 10 font=big color=#ffffff "{dd.running}"',
       'text 16 14 font=small color=#94a3b8 spacing=-1 w=36 overflow=shrink "RUNNING"',
       "bar 2 24 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b",
-      'text 2 27 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
+      'text 2 27 font=tiny color=#94a3b8 "{dd.vm_pct}%RAM"',
     ].join("\n"),
   },
   {

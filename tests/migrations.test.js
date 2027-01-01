@@ -55,6 +55,14 @@ const LEGACY_CI_AGENTS =
   'text 19 25 font=tiny color=#7dd3fc "RUN"\n' +
   'text 36 25 font=tiny color=#fbbf24 "WAIT"';
 
+// The Devdash bottom line repeated the container count RUNNING already shows.
+const LEGACY_DEVDASH =
+  'PXS1\nname Devdash\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEVDASH"\n' +
+  'text 2 10 font=big color=#ffffff "{dd.running}"\n' +
+  'text 16 14 font=small color=#94a3b8 spacing=-1 w=36 overflow=shrink "RUNNING"\n' +
+  "bar 2 24 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b\n" +
+  'text 2 27 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"';
+
 describe("screen layout migration", () => {
   it("upgrades untouched legacy seed scr and keeps customised screens", () => {
     const db = openDb(":memory:");
@@ -112,6 +120,18 @@ describe("screen layout migration", () => {
     );
     migrate(db);
     expect(getScreenByName(db, "Hostpulse").scr).toBe(before + "\n");
+  });
+  it("drops the duplicate CTN count from the Devdash bottom line", () => {
+    const db = openDb(":memory:");
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      LEGACY_DEVDASH,
+      "Devdash",
+    );
+    migrate(db);
+    const after = getScreenByName(db, "Devdash");
+    expect(after.scr).toBe(devdash.scr);
+    expect(after.scr).not.toContain("CTN");
+    expect(after.scr).toContain("{dd.vm_pct}%RAM");
   });
   it("replaces the CI Agents CI header with BK", () => {
     const db = openDb(":memory:");
