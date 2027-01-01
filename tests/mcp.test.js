@@ -72,7 +72,7 @@ describe("MCP JSON-RPC", () => {
       params: { name: "list_screens", arguments: {} },
     });
     expect(res.result.isError).toBe(false);
-    expect(JSON.parse(res.result.content[0].text).screens.length).toBe(7);
+    expect(JSON.parse(res.result.content[0].text).screens.length).toBe(8);
     await callTool(rt, "set_rotation", {
       screens: [{ name: "Backup", dwell_seconds: 30, enabled: false }],
       order: ["Backup", "DeepSeek"],

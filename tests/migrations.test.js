@@ -11,6 +11,8 @@ import { SEED_SCREENS } from "../src/lib/server/seed.js";
 const buildkite = SEED_SCREENS.find((s) => s.name === "Buildkite");
 const devdash = SEED_SCREENS.find((s) => s.name === "Devdash");
 const backup = SEED_SCREENS.find((s) => s.name === "Backup");
+const traffic = SEED_SCREENS.find((s) => s.name === "Traffic");
+const hostpulse = SEED_SCREENS.find((s) => s.name === "Hostpulse");
 
 const LEGACY_BUILDKITE =
   'PXS1\nname Buildkite\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BUILDKITE"\n' +
@@ -28,6 +30,15 @@ const LEGACY_BACKUP =
   "bar 2 25 48 2 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b\n" +
   'text 2 27 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"';
 
+// The Traffic layout shipped before the segment count was dropped from the
+// tiny line.
+const LEGACY_TRAFFIC =
+  'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\n' +
+  'text 2 10 font=big color=#ffffff "{tc.day_count}"\n' +
+  'text 28 14 font=small color=#94a3b8 spacing=-1 w=24 overflow=shrink "/{tc.target_days}D"\n' +
+  "bar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\n" +
+  'text 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"';
+
 describe("screen layout migration", () => {
   it("upgrades untouched legacy seed scr and keeps customised screens", () => {
     const db = openDb(":memory:");
@@ -37,6 +48,9 @@ describe("screen layout migration", () => {
     updateScreen(db, getScreenByName(db, "Backup").id, {
       scr: LEGACY_BACKUP,
     });
+    updateScreen(db, getScreenByName(db, "Traffic").id, {
+      scr: LEGACY_TRAFFIC,
+    });
     updateScreen(db, getScreenByName(db, "Devdash").id, { scr: "custom" });
 
     migrate(db);
@@ -44,7 +58,24 @@ describe("screen layout migration", () => {
     expect(getScreenByName(db, "Buildkite").scr).toBe(buildkite.scr);
     expect(getScreenByName(db, "Backup").scr).toBe(backup.scr);
     expect(getScreenByName(db, "Backup").scr).not.toContain("SNP");
+    expect(getScreenByName(db, "Traffic").scr).toBe(traffic.scr);
+    expect(getScreenByName(db, "Traffic").scr).not.toContain("SEG");
     expect(getScreenByName(db, "Devdash").scr).toBe("custom");
     expect(devdash.kind).toBe("scr");
+  });
+  it("adds screens that did not exist when the database was seeded", () => {
+    const db = openDb(":memory:");
+    // A database from the version before Hostpulse: delete it, then migrate.
+    db.prepare("DELETE FROM screens WHERE name = ?").run("Hostpulse");
+    migrate(db);
+    const added = getScreenByName(db, "Hostpulse");
+    expect(added.scr).toBe(hostpulse.scr);
+    expect(added.enabled).toBe(1);
+    // Idempotent: a second run does not duplicate the screen.
+    migrate(db);
+    const rows = db
+      .prepare("SELECT COUNT(*) AS n FROM screens WHERE name = ?")
+      .get("Hostpulse");
+    expect(Number(rows.n)).toBe(1);
   });
 });

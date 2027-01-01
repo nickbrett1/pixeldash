@@ -8,6 +8,7 @@ import {
   parseBackupHtml,
   parseDevdash,
   parseGithub,
+  parseHostpulse,
   SourceManager,
 } from "../src/lib/server/sources.js";
 import { openDb, saveSnapshot } from "../src/lib/server/db.js";
@@ -61,6 +62,26 @@ describe("fetcher parsers", () => {
     expect(v["tc.percent"]).toBe(15.6);
     expect(v["tc.dataset_gb"]).toBe(1);
     expect(v["tc.target_reached"]).toBe(false);
+  });
+  it("parses hostpulse hosts into per-host CPU values", () => {
+    const v = parseHostpulse({
+      generated_at: "2027-01-01T17:20:00Z",
+      hosts: [
+        { name: "ryzen", cpu_pct: 33.6, up: true },
+        { name: "Mac-Studio", cpu_pct: 12, up: true },
+        { name: "hub", cpu_pct: 140, up: true },
+        { name: "tiny", cpu_pct: 96, up: false },
+        { name: "", cpu_pct: 5 },
+      ],
+    }).values;
+    expect(v).toEqual({
+      "hp.hosts": 5,
+      "hp.ryzen": 34,
+      "hp.mac-studio": 12,
+      "hp.hub": 100,
+      "hp.tiny": 0,
+    });
+    expect(parseHostpulse(null).values).toEqual({ "hp.hosts": 0 });
   });
   it("parses backup status JSON", () => {
     const v = parseBackupStatus({

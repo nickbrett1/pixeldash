@@ -91,8 +91,13 @@ const LEGACY_SEED_SCR = {
   ],
   Traffic: [
     'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\ntext 2 10 font=big color=#ffffff "{tc.day_count}"\ntext 28 14 font=small color=#94a3b8 "/{tc.target_days}D"\nbar 2 25 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\ntext 2 29 font=tiny color=#94a3b8 "{tc.percent}% {tc.segments}SEG"',
+    'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\ntext 2 10 font=big color=#ffffff "{tc.day_count}"\ntext 28 14 font=small color=#94a3b8 spacing=-1 w=24 overflow=shrink "/{tc.target_days}D"\nbar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\ntext 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"',
   ],
 };
+
+// Screens that did not exist when earlier versions seeded the database;
+// migrate inserts them when no screen of that name is present.
+const NEW_SCREENS = SEED_SCREENS.filter((s) => s.name === "Hostpulse");
 
 /**
  * In-place migrations for databases created by earlier versions.
@@ -116,6 +121,31 @@ export function migrate(db) {
     if (s.kind === "scr" && s.scr && legacy) {
       for (const old of legacy) updateLegacy.run(s.scr, now, s.name, old);
     }
+  }
+  // Screens added after a database was seeded need inserting: seedIfEmpty only
+  // runs on an empty table. Placed last so existing sort_order values stand.
+  for (const s of NEW_SCREENS) {
+    const found = db
+      .prepare(`SELECT COUNT(*) AS n FROM screens WHERE name = ?`)
+      .get(s.name);
+    if (found && Number(found.n) > 0) continue;
+    const next = db
+      .prepare(`SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM screens`)
+      .get();
+    db.prepare(
+      `INSERT INTO screens (name, title, kind, scr, animation, dwell_seconds, sort_order, enabled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+    ).run(
+      s.name,
+      s.title,
+      s.kind,
+      s.scr,
+      s.animation,
+      s.dwell_seconds,
+      Number(next?.n ?? 0),
+      now,
+      now,
+    );
   }
 }
 

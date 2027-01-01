@@ -40,6 +40,7 @@ describe("SourceManager full refresh", () => {
     BACKUP_URL: "http://backup.test/",
     DEVDASH_URL: "http://devdash.test/",
     GITHUB_STATS_URL: "http://gh.test/stats/",
+    HOSTPULSE_URL: "http://hostpulse.test/hosts.json",
   };
 
   it("fetches every source, falls back for backup HTML and an absent github daily", async () => {
@@ -88,6 +89,14 @@ describe("SourceManager full refresh", () => {
       "gh.test/stats/daily.json": () => {
         throw new Error("daily missing");
       },
+      "hostpulse.test": jsonRes({
+        hosts: [
+          { name: "ryzen", cpu_pct: 34.4, up: true },
+          { name: "mac-studio", cpu_pct: 12, up: true },
+          { name: "hub", cpu_pct: 71, up: true },
+          { name: "tiny", cpu_pct: 96, up: false },
+        ],
+      }),
     });
     let published = null;
     const sm = new SourceManager({
@@ -107,6 +116,9 @@ describe("SourceManager full refresh", () => {
     expect(v["bkup.status"]).toBe("Backed up");
     expect(v["dd.running"]).toBe(2);
     expect(v["gh.net"]).toBe(3);
+    expect(v["hp.ryzen"]).toBe(34);
+    expect(v["hp.mac-studio"]).toBe(12);
+    expect(v["hp.tiny"]).toBe(0); // down reads empty, not the last value
     expect(published).toMatchObject({ "ds.spent": 1, "tc.day_count": 3 });
     // The failed loopback buildkite candidate was retried on the LAN address.
     expect(fetchImpl.calls.some((u) => u.includes("127.0.0.1:8834"))).toBe(
@@ -231,6 +243,12 @@ describe("SourceManager cached snapshots", () => {
       { weekly: { a: { added: 1, deleted: 0, net: 1 } }, daily: null },
       NOW,
     );
+    saveSnapshot(
+      db,
+      "hostpulse",
+      { hosts: [{ name: "hub", cpu_pct: 55, up: true }] },
+      NOW,
+    );
     saveSnapshot(db, "unknown-key", { a: 1 }, NOW);
     saveSnapshot(db, "traffic", { day_count: 5 }, "not-a-date");
 
@@ -248,6 +266,7 @@ describe("SourceManager cached snapshots", () => {
     expect(v["bkup.status"]).toBe("Backed up");
     expect(v["dd.running"]).toBe(1);
     expect(v["gh.net"]).toBe(1);
+    expect(v["hp.hub"]).toBe(55);
     // valuesFromSnapshot default branch for an unknown key
     expect(sm.valuesFromSnapshot("unknown-key", { a: 1 })).toEqual({});
     // backup snapshot without html uses the JSON parser

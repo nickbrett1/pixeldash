@@ -32,7 +32,7 @@ vm.runInNewContext(src, sandbox);
 const SR = sandbox.module.exports;
 
 describe("seed screens", () => {
-  it("seeds the required seven screens in order", () => {
+  it("seeds the required eight screens in order", () => {
     expect(SEED_SCREENS.map((s) => s.name)).toEqual([
       "Lighthouse",
       "DeepSeek",
@@ -41,6 +41,7 @@ describe("seed screens", () => {
       "Devdash",
       "GitHub",
       "Traffic",
+      "Hostpulse",
     ]);
     expect(SEED_SCREENS[0].kind).toBe("clock");
     expect(SEED_SCREENS[0].animation).toBe("Lighthouse");
@@ -74,6 +75,11 @@ describe("seed screens", () => {
           "tc.target_days": 90,
           "tc.percent": 15.6,
           "tc.segments": 1971,
+          "hp.ryzen": 34,
+          "hp.mac-studio": 12,
+          "hp.hub": 71,
+          "hp.tiny": 96,
+          "hp.hosts": 4,
         },
         1000,
       );
@@ -104,6 +110,11 @@ describe("seed screens", () => {
       "tc.target_days": 90,
       "tc.percent": 15.6,
       "tc.segments": 1977,
+      "hp.ryzen": 100,
+      "hp.mac-studio": 0,
+      "hp.hub": 60,
+      "hp.tiny": 61,
+      "hp.hosts": 4,
     };
     for (const screen of SEED_SCREENS) {
       const parsed = SR.parse(previewScr(screen), screen.name);

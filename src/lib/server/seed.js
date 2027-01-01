@@ -9,6 +9,33 @@
 
 /** @typedef {{ name: string, title: string, kind: "scr" | "animation" | "clock" | "sprite", scr: string | null, animation: string | null, dwell_seconds: number }} SeedScreen */
 
+// Band colours for the Hostpulse rows: calm, busy, look now.
+const BAND_GREEN = "#6ee7b7";
+const BAND_AMBER = "#fbbf24";
+const BAND_RED = "#fca5a5";
+
+/**
+ * One Hostpulse row: a 3-letter host label, its CPU percentage and a bar.
+ * `bar fill` is a literal colour (no colour rules), so the band colour comes
+ * from three conditional bars sharing the same pixels; the number uses a
+ * colour rule because `text color` does take one.
+ * @param {number} y
+ * @param {string} label
+ * @param {string} key value name, e.g. "hp.ryzen"
+ */
+function hostRow(y, label, key) {
+  const colour = `${key}>85:${BAND_RED};${key}>60:${BAND_AMBER};${BAND_GREEN}`;
+  const bar = (/** @type {string} */ cond, /** @type {string} */ fill) =>
+    `bar 23 ${y} 28 5 if=${cond} value=${key} max=100 fill=${fill} bg=#1e293b`;
+  return [
+    `text 1 ${y} font=tiny color=#7dd3fc spacing=-1 "${label}"`,
+    `text 11 ${y} font=tiny color="${colour}" w=11 align=right overflow=shrink "{${key}|dec:0}"`,
+    bar(`${key}<=60`, BAND_GREEN),
+    bar(`${key}>60&&${key}<=85`, BAND_AMBER),
+    bar(`${key}>85`, BAND_RED),
+  ].join("\n");
+}
+
 /** @type {SeedScreen[]} */
 export const SEED_SCREENS = [
   {
@@ -117,7 +144,23 @@ export const SEED_SCREENS = [
       'text 2 10 font=big color=#ffffff "{tc.day_count}"',
       'text 28 14 font=small color=#94a3b8 spacing=-1 w=24 overflow=shrink "/{tc.target_days}D"',
       "bar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b",
-      'text 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"',
+      'text 2 27 font=tiny color=#94a3b8 "{tc.percent}%"',
+    ].join("\n"),
+  },
+  {
+    name: "Hostpulse",
+    title: "Host CPU",
+    kind: "scr",
+    animation: null,
+    dwell_seconds: 15,
+    scr: [
+      "PXS1",
+      "name Hostpulse",
+      "bg #0b1220",
+      hostRow(3, "RYZ", "hp.ryzen"),
+      hostRow(10, "MAC", "hp.mac-studio"),
+      hostRow(17, "HUB", "hp.hub"),
+      hostRow(24, "TNY", "hp.tiny"),
     ].join("\n"),
   },
 ];

@@ -176,6 +176,38 @@ export function parseDevdash(data) {
 }
 
 /**
+ * hostpulse (a separate poller) serves one JSON document for every box it
+ * watches:
+ *   { generated_at: "...", hosts: [ { name: "ryzen", cpu_pct: 34, up: true } ] }
+ * Flattened to `hp.<slug>` (the name lowercased, runs of other characters
+ * collapsed to "-") holding the 0-100 CPU percentage the Hostpulse screen
+ * draws. A box that is down or failed to report reads 0 rather than keeping a
+ * stale number, so an empty row means "nothing known".
+ * @param {unknown} data
+ */
+export function parseHostpulse(data) {
+  const hosts = /** @type {any[]} */ (/** @type {any} */ (data || {}).hosts);
+  const list = Array.isArray(hosts) ? hosts : [];
+  /** @type {Record<string, number>} */
+  const values = { "hp.hosts": list.length };
+  for (const h of list) {
+    const name = str(/** @type {any} */ (h)?.name)
+      .trim()
+      .toLowerCase();
+    if (!name) continue;
+    const slug = name.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!slug) continue;
+    const up = /** @type {any} */ (h).up !== false;
+    const pct = Math.max(
+      0,
+      Math.min(100, Math.round(num(/** @type {any} */ (h).cpu_pct))),
+    );
+    values[`hp.${slug}`] = up ? pct : 0;
+  }
+  return { values };
+}
+
+/**
  * Combine github-stats weekly.json (map of repo -> {added, deleted, net}) and
  * daily.json ({days: [{date, repos: {...}}]}) into flat values.
  * @param {unknown} weekly
@@ -308,6 +340,11 @@ export function buildSourceDefs(env, fetchImpl, timeoutMs) {
     "GITHUB_STATS_URL",
     "https://nickbrett1.github.io/github-stats/stats",
   ).replace(/\/$/, "");
+  const hostpulseUrl = envOr(
+    env,
+    "HOSTPULSE_URL",
+    "http://192.168.1.69:8792/hosts.json",
+  );
 
   return [
     {
@@ -388,6 +425,15 @@ export function buildSourceDefs(env, fetchImpl, timeoutMs) {
           timeoutMs,
         );
         return { snapshot: data, values: parseDevdash(data).values };
+      },
+    },
+    {
+      key: "hostpulse",
+      label: "Host CPU",
+      url: hostpulseUrl,
+      async fetch() {
+        const data = await fetchJson(fetchImpl, hostpulseUrl, timeoutMs);
+        return { snapshot: data, values: parseHostpulse(data).values };
       },
     },
     {
@@ -501,6 +547,8 @@ export class SourceManager {
           : parseBackupStatus(data).values;
       case "devdash":
         return parseDevdash(data).values;
+      case "hostpulse":
+        return parseHostpulse(data).values;
       case "github":
         return parseGithub(data?.weekly, data?.daily).values;
       default:
