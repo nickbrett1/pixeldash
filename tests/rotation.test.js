@@ -101,6 +101,28 @@ describe("RotationEngine", () => {
     expect((await engine.handleCommand("show nope")).ok).toBe(false);
     expect((await engine.handleCommand("bogus")).ok).toBe(false);
   });
+  it("clock-scene screens go through showAnimation like animations", async () => {
+    const shown = [];
+    const engine = new RotationEngine({
+      getScreens: () => [
+        {
+          id: 9,
+          name: "Lighthouse",
+          title: "Lighthouse clock",
+          kind: "clock",
+          animation: "Lighthouse",
+          dwell_seconds: 20,
+          enabled: 1,
+        },
+      ],
+      showScreen: (s) => shown.push(["scr", s.name]),
+      showAnimation: (s) => shown.push(["clock", s.animation]),
+      now: () => 0,
+      logger: { warn: () => {}, error: () => {} },
+    });
+    await engine.tick();
+    expect(shown).toEqual([["clock", "Lighthouse"]]);
+  });
   it("prev wraps around", async () => {
     const nowRef = { t: 0 };
     const { engine } = makeEngine(nowRef);

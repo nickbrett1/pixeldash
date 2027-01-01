@@ -10,7 +10,7 @@ import { SEED_SCREENS } from "./seed.js";
  *   id: number,
  *   name: string,
  *   title: string,
- *   kind: 'scr' | 'animation' | 'sprite',
+ *   kind: 'scr' | 'animation' | 'clock' | 'sprite',
  *   scr: string | null,
  *   animation: string | null,
  *   dwell_seconds: number,
@@ -67,7 +67,21 @@ export function openDb(path) {
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
   seedIfEmpty(db);
+  migrate(db);
   return db;
+}
+
+/**
+ * In-place migrations for databases created by earlier versions.
+ * The Lighthouse clock scene moved from `animation` (plain animation, no clock
+ * overlay) to `clock` (pixeld clock mode with clock_style=Lighthouse).
+ * @param {DatabaseSync} db
+ */
+export function migrate(db) {
+  db.prepare(
+    `UPDATE screens SET kind = 'clock'
+     WHERE name = 'Lighthouse' AND kind = 'animation' AND animation = 'Lighthouse'`,
+  ).run();
 }
 
 /** @param {DatabaseSync} db */

@@ -94,7 +94,10 @@ export class RotationEngine {
       this.logger.error("[rotation] publish values failed", err);
     }
     try {
-      if (screen.kind === "animation" && screen.animation) {
+      if (
+        (screen.kind === "animation" || screen.kind === "clock") &&
+        screen.animation
+      ) {
         await this.showAnimation(screen);
       } else {
         await this.showScreen(screen);

@@ -2,15 +2,19 @@
 // panel (and by src/lib/render/screenrender.js for the live web preview).
 // `kind: "animation"` screens play a built-in pixeld animation instead of an
 // uploaded .scr; their `scr` holds a small preview screen drawn in the web UI.
+// `kind: "clock"` screens are pixeld clock scenes: the panel's clock mode with
+// `clock_style` set to the animation's name, which draws HH:MM over the scene
+// natively (the Govee app's clock overlay is a firmware clock-scene feature).
+// `animation` holds the clock style label for them.
 
-/** @typedef {{ name: string, title: string, kind: "scr" | "animation" | "sprite", scr: string | null, animation: string | null, dwell_seconds: number }} SeedScreen */
+/** @typedef {{ name: string, title: string, kind: "scr" | "animation" | "clock" | "sprite", scr: string | null, animation: string | null, dwell_seconds: number }} SeedScreen */
 
 /** @type {SeedScreen[]} */
 export const SEED_SCREENS = [
   {
     name: "Lighthouse",
     title: "Lighthouse clock",
-    kind: "animation",
+    kind: "clock",
     animation: "Lighthouse",
     scr: null,
     dwell_seconds: 20,
@@ -145,7 +149,7 @@ export function animationPreviewScr(screen) {
  */
 export function previewScr(screen) {
   if (screen.kind === "scr" && screen.scr) return screen.scr;
-  if (screen.kind === "animation")
+  if (screen.kind === "animation" || screen.kind === "clock")
     return animationPreviewScr({
       title: screen.title || "Animation",
       animation: screen.animation,

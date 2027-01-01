@@ -138,7 +138,14 @@ export function initRuntime() {
     },
     showAnimation: async (screen) => {
       if (!screen.animation) return;
-      safePublish(mqttClient, topics.animation, screen.animation);
+      // Clock scenes run in pixeld's clock mode with clock_style set to the
+      // scene label: the firmware then draws HH:MM over the animation.
+      // `clock_style/set` switches to clock mode itself.
+      if (screen.kind === "clock") {
+        safePublish(mqttClient, topics.clockStyle, screen.animation);
+      } else {
+        safePublish(mqttClient, topics.animation, screen.animation);
+      }
     },
   });
 

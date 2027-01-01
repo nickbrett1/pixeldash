@@ -42,7 +42,7 @@ describe("seed screens", () => {
       "GitHub",
       "Traffic",
     ]);
-    expect(SEED_SCREENS[0].kind).toBe("animation");
+    expect(SEED_SCREENS[0].kind).toBe("clock");
     expect(SEED_SCREENS[0].animation).toBe("Lighthouse");
   });
   it("every scr parses with no errors and renders 52x32 RGB", () => {

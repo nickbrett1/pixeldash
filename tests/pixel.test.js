@@ -21,6 +21,8 @@ describe("pixel protocol helpers", () => {
       values: "pixel2mqtt/pixel/values/set",
       screen: "pixel2mqtt/pixel/screen/set",
       animation: "pixel2mqtt/pixel/animation/set",
+      clockStyle: "pixel2mqtt/pixel/clock_style/set",
+      mode: "pixel2mqtt/pixel/mode/set",
       text: "pixel2mqtt/pixel/text/set",
       notify: "pixel2mqtt/pixel/notify/set",
     });

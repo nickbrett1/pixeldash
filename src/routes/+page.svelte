@@ -250,7 +250,7 @@
 						</div>
 						<div class="hint">
 							<span class="pill">{screen.kind}</span>
-							{#if screen.kind === 'animation' && screen.animation}
+							{#if (screen.kind === 'animation' || screen.kind === 'clock') && screen.animation}
 								· {screen.animation}
 							{/if}
 						</div>

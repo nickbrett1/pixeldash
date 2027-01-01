@@ -67,6 +67,10 @@ export function pixelTopics(pixelTopic) {
     values: `${base}/values/set`,
     screen: `${base}/screen/set`,
     animation: `${base}/animation/set`,
+    // pixeld's clock mode with a clock-scene style (e.g. "Lighthouse") draws
+    // HH:MM over that scene natively; `clock_style/set` also switches to it.
+    clockStyle: `${base}/clock_style/set`,
+    mode: `${base}/mode/set`,
     text: `${base}/text/set`,
     notify: `${base}/notify/set`,
   };
