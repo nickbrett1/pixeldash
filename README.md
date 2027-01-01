@@ -87,11 +87,15 @@ keeps dev HMR from starting a second rotation loop. Locally the SQLite file is
 
 ## Deploy
 
-The container is published to GHCR by Buildkite and deployed on the NAS with
-Docker Compose (see `docker-compose.yml`). It listens on `127.0.0.1:3013` →
-container port 3000, persists SQLite in `/srv/docker/pixeldash/data:/data`, and
-expects `MQTT_PASSWORD` in the NAS-side `.env` next to the compose file (never
-in the repo). No credentials live in this repository.
+The container is published to GHCR by Buildkite and deployed on ryzen with
+Docker Compose (see `docker-compose.yml`), which matches the live copy in
+`/srv/docker/pixeldash/docker-compose.yml`. The service runs with host
+networking (so the loopback-only data sources such as buildkite-status on
+`127.0.0.1:8834` are reachable) and the app listens on `PORT=3013` (set in
+`/srv/docker/pixeldash/.env`, see `.env.example`). SQLite persists in
+`/srv/docker/pixeldash/data:/data`; `MQTT_PASSWORD` and the other settings live
+in that NAS-side `.env` next to the compose file (never in the repo). No
+credentials live in this repository.
 
 ## MCP
 
