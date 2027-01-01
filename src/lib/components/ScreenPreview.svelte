@@ -4,7 +4,7 @@
 	// Clock/animation screens instead play the real .anim frames fetched from
 	// pixel2mqtt (with the panel's clock overlay for clock scenes).
 	import '$lib/render/screenrender.js';
-	import { decodePreview, frameAt } from '$lib/render/anim.js';
+	import { decodePreview, frameAt, parsePxi } from '$lib/render/anim.js';
 
 	let {
 		scr = '',
@@ -21,9 +21,70 @@
 	let errorText = $state('');
 	/** @type {ReturnType<typeof decodePreview>} */
 	let anim = $state(null);
+	/** Parsed icons in ctx.icons shape, keyed by icon name. @type {Record<string, any>} */
+	let icons = $state({});
+
+	/** @type {Map<string, any>} */
+	const iconCache = new Map();
+	/** @type {Set<string>} */
+	const iconPending = new Set();
 
 	/** @type {Map<string, Uint8Array>} */
 	const clockMasks = new Map();
+
+	/**
+	 * Icon names referenced by a parsed screen, resolving value=/map= and
+	 * {template} names with the current values.
+	 * @param {any} SR @param {any} parsed @param {any} typed @param {number} nowSec
+	 * @returns {string[]}
+	 */
+	function collectIconNames(SR, parsed, typed, nowSec) {
+		const names = new Set();
+		for (const e of parsed.elements || []) {
+			if (e.type !== 'icon') continue;
+			let name = '';
+			if (e.value) {
+				const vs = (SR.formatText(`{${e.value}}`, { values: typed, now: nowSec }).text || '').trim();
+				if (e.map) {
+					let def = null;
+					for (const it of String(e.map).split(',')) {
+						if (!it) continue;
+						const k = it.indexOf(':');
+						if (k < 0) continue;
+						if (it.slice(0, k) === '*') def = it.slice(k + 1);
+						else if (it.slice(0, k).toLowerCase() === vs.toLowerCase()) { name = it.slice(k + 1); break; }
+					}
+					if (!name && def !== null) name = def;
+				} else name = vs;
+			} else if (e.icon) {
+				name = e.icon.includes('{')
+					? SR.formatText(e.icon, { values: typed, now: nowSec }).text || ''
+					: e.icon;
+			}
+			name = name.trim();
+			if (!name || name.startsWith('@')) continue;
+			names.add(name);
+		}
+		return [...names];
+	}
+
+	function loadIcons(names) {
+		for (const name of names) {
+			if (iconCache.has(name) || iconPending.has(name)) continue;
+			iconPending.add(name);
+			fetch(`/api/icons/${encodeURIComponent(name)}`)
+				.then((res) => (res.ok ? res.arrayBuffer() : null))
+				.then((buf) => {
+					if (!buf) return;
+					const ic = parsePxi(new Uint8Array(buf));
+					if (!ic) return;
+					iconCache.set(name, ic);
+					icons = { ...icons, [name]: ic };
+				})
+				.catch(() => {})
+				.finally(() => iconPending.delete(name));
+		}
+	}
 
 	$effect(() => {
 		const name = animation;
@@ -53,7 +114,8 @@
 		const typed = {};
 		const nowSec = now / 1000;
 		SR.applyMessage(typed, values || {}, nowSec);
-		const rgb = SR.render(parsed, { values: typed, now: nowSec });
+		loadIcons(collectIconNames(SR, parsed, typed, nowSec));
+		const rgb = SR.render(parsed, { values: typed, now: nowSec, icons });
 		drawRgb(SR, rgb);
 	});
 

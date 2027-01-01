@@ -227,3 +227,35 @@ function clampInt8(n) {
 function toInt8(b) {
   return b > 127 ? b - 256 : b;
 }
+
+/**
+ * Parse a PXI1 icon file (pixel2mqtt / pixeld icon format):
+ *   "PXI1", uint8 width, uint8 height, uint16 frameCount LE,
+ *   then per frame: uint16 delayMs LE + width*height RGBA bytes.
+ * Returns the shape screenrender.js expects for ctx.icons[name].
+ * @param {Uint8Array | ArrayBuffer} buffer
+ * @returns {{ w: number, h: number, frames: { delay: number, rgba: Uint8Array }[], total: number } | null}
+ */
+export function parsePxi(buffer) {
+  const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (!hasMagic(u8, 0, "PXI1") || u8.length < 8) return null;
+  const w = u8[4];
+  const h = u8[5];
+  if (!w || !h) return null;
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const count = dv.getUint16(6, true);
+  const frameBytes = w * h * 4;
+  /** @type {{ delay: number, rgba: Uint8Array }[]} */
+  const frames = [];
+  let total = 0;
+  let o = 8;
+  for (let i = 0; i < count; i++) {
+    if (o + 2 + frameBytes > u8.length) return null;
+    const delay = Math.max(20, dv.getUint16(o, true));
+    frames.push({ delay, rgba: u8.subarray(o + 2, o + 2 + frameBytes) });
+    total += delay;
+    o += 2 + frameBytes;
+  }
+  if (!frames.length) return null;
+  return { w, h, frames, total };
+}
