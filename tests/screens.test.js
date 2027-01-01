@@ -82,6 +82,55 @@ describe("seed screens", () => {
       expect(Array.from(rgb).some((v) => v !== 0)).toBe(true);
     }
   });
+  it("every seed element stays inside the 52x32 panel", () => {
+    const sample = {
+      "ds.spent": 0.93,
+      "ds.pct": 106.9,
+      "ds.balance": 7.23,
+      "bk.passed": 43,
+      "bk.failed": 1,
+      "bkup.status": "Backed up",
+      "bkup.age": "2h 34m",
+      "bkup.repo_gb": 281,
+      "bkup.snapshots": 18,
+      "dd.running": 7,
+      "dd.containers": 7,
+      "dd.vm_pct": 10,
+      "gh.net": 16806,
+      "gh.added": 26661,
+      "gh.deleted": 9855,
+      "gh.series": [11473, -1243, 3182, 1113, 1818, 337, 126],
+      "tc.day_count": 14,
+      "tc.target_days": 90,
+      "tc.percent": 15.6,
+      "tc.segments": 1977,
+    };
+    for (const screen of SEED_SCREENS) {
+      const parsed = SR.parse(previewScr(screen), screen.name);
+      const typed = {};
+      SR.applyMessage(typed, sample, 1000);
+      const ctx = { values: typed, now: 1000 };
+      for (const el of parsed.elements) {
+        const box = SR.bounds(el, ctx);
+        expect(
+          box.x,
+          `${screen.name} ${el.text || el.type} left`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          box.y,
+          `${screen.name} ${el.text || el.type} top`,
+        ).toBeGreaterThanOrEqual(0);
+        expect(
+          box.x + box.w,
+          `${screen.name} ${el.text || el.type} right`,
+        ).toBeLessThanOrEqual(52);
+        expect(
+          box.y + box.h,
+          `${screen.name} ${el.text || el.type} bottom`,
+        ).toBeLessThanOrEqual(32);
+      }
+    }
+  });
   it("animation preview scr is valid", () => {
     const parsed = SR.parse(
       animationPreviewScr({

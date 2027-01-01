@@ -71,10 +71,29 @@ export function openDb(path) {
   return db;
 }
 
+// Seed screen layouts from before the 52x32 bounds fix. A row still holding
+// exactly one of these was never customised, so migration may replace it with
+// the current SEED_SCREENS layout; edited screens are left untouched.
+/** @type {Record<string, string>} */
+const LEGACY_SEED_SCR = {
+  Buildkite:
+    'PXS1\nname Buildkite\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BUILDKITE"\ntext 2 10 font=big color=#6ee7b7 w=26 overflow=shrink "{bk.passed}"\ntext 27 10 font=big color=#fca5a5 w=23 overflow=shrink "{bk.failed}"\ntext 2 25 font=small color=#6ee7b7 "PASS"\ntext 27 25 font=small color=#fca5a5 "FAIL"',
+  Backup:
+    'PXS1\nname Backup\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BACKUP"\ntext 2 10 font=small color=#6ee7b7 "{bkup.status|upper}"\ntext 2 18 font=small color=#ffffff "{bkup.age}"\nbar 2 26 48 3 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b\ntext 2 30 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"',
+  Devdash:
+    'PXS1\nname Devdash\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEVDASH"\ntext 2 10 font=big color=#ffffff "{dd.running}"\ntext 16 14 font=small color=#94a3b8 "RUNNING"\nbar 2 26 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b\ntext 2 30 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
+  GitHub:
+    'PXS1\nname GitHub\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "GITHUB 7D"\ntext 2 9 font=big color=#ffffff w=48 overflow=shrink "{gh.net|thousands}"\ntext 2 24 font=tiny color=#6ee7b7 "+{gh.added|thousands}"\ntext 30 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"\nspark 2 29 48 3 series=gh.series color=#7dd3fc',
+  Traffic:
+    'PXS1\nname Traffic\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "TRAFFIC"\ntext 2 10 font=big color=#ffffff "{tc.day_count}"\ntext 28 14 font=small color=#94a3b8 "/{tc.target_days}D"\nbar 2 25 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b\ntext 2 29 font=tiny color=#94a3b8 "{tc.percent}% {tc.segments}SEG"',
+};
+
 /**
  * In-place migrations for databases created by earlier versions.
- * The Lighthouse clock scene moved from `animation` (plain animation, no clock
- * overlay) to `clock` (pixeld clock mode with clock_style=Lighthouse).
+ * - The Lighthouse clock scene moved from `animation` (plain animation, no
+ *   clock overlay) to `clock` (pixeld clock mode with clock_style=Lighthouse).
+ * - Built-in seed screens that drew text past the panel edge get their fixed
+ *   layouts (only if the stored scr is still the old untouched seed value).
  * @param {DatabaseSync} db
  */
 export function migrate(db) {
@@ -82,6 +101,16 @@ export function migrate(db) {
     `UPDATE screens SET kind = 'clock'
      WHERE name = 'Lighthouse' AND kind = 'animation' AND animation = 'Lighthouse'`,
   ).run();
+  const updateLegacy = db.prepare(
+    `UPDATE screens SET scr = ?, updated_at = ? WHERE name = ? AND scr = ?`,
+  );
+  const now = new Date().toISOString();
+  for (const s of SEED_SCREENS) {
+    const legacy = LEGACY_SEED_SCR[s.name];
+    if (s.kind === "scr" && s.scr && legacy) {
+      updateLegacy.run(s.scr, now, s.name, legacy);
+    }
+  }
 }
 
 /** @param {DatabaseSync} db */

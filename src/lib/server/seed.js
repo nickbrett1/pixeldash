@@ -45,7 +45,7 @@ export const SEED_SCREENS = [
       "PXS1",
       "name Buildkite",
       "bg #0b1220",
-      'text 2 1 font=small color=#7dd3fc "BUILDKITE"',
+      'text 2 1 font=small color=#7dd3fc spacing=-1 w=48 overflow=shrink "BUILDKITE"',
       'text 2 10 font=big color=#6ee7b7 w=26 overflow=shrink "{bk.passed}"',
       'text 27 10 font=big color=#fca5a5 w=23 overflow=shrink "{bk.failed}"',
       'text 2 25 font=small color=#6ee7b7 "PASS"',
@@ -63,10 +63,10 @@ export const SEED_SCREENS = [
       "name Backup",
       "bg #0b1220",
       'text 2 1 font=small color=#7dd3fc "BACKUP"',
-      'text 2 10 font=small color=#6ee7b7 "{bkup.status|upper}"',
-      'text 2 18 font=small color=#ffffff "{bkup.age}"',
-      "bar 2 26 48 3 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b",
-      'text 2 30 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"',
+      'text 2 10 font=small color=#6ee7b7 spacing=-1 w=48 overflow=shrink "{bkup.status|upper}"',
+      'text 2 18 font=small color=#ffffff w=50 overflow=shrink "{bkup.age}"',
+      "bar 2 25 48 2 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b",
+      'text 2 27 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"',
     ].join("\n"),
   },
   {
@@ -81,9 +81,9 @@ export const SEED_SCREENS = [
       "bg #0b1220",
       'text 2 1 font=small color=#7dd3fc "DEVDASH"',
       'text 2 10 font=big color=#ffffff "{dd.running}"',
-      'text 16 14 font=small color=#94a3b8 "RUNNING"',
-      "bar 2 26 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b",
-      'text 2 30 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
+      'text 16 14 font=small color=#94a3b8 spacing=-1 w=36 overflow=shrink "RUNNING"',
+      "bar 2 24 48 3 value=dd.vm_pct max=100 fill=#6ee7b7 bg=#1e293b",
+      'text 2 27 font=tiny color=#94a3b8 "{dd.containers}CTN {dd.vm_pct}%RAM"',
     ].join("\n"),
   },
   {
@@ -96,10 +96,10 @@ export const SEED_SCREENS = [
       "PXS1",
       "name GitHub",
       "bg #0b1220",
-      'text 2 1 font=small color=#7dd3fc "GITHUB 7D"',
+      'text 2 1 font=small color=#7dd3fc spacing=-1 w=48 overflow=shrink "GITHUB 7D"',
       'text 2 9 font=big color=#ffffff w=48 overflow=shrink "{gh.net|thousands}"',
       'text 2 24 font=tiny color=#6ee7b7 "+{gh.added|thousands}"',
-      'text 30 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"',
+      'text 29 24 font=tiny color=#fca5a5 "-{gh.deleted|thousands}"',
       "spark 2 29 48 3 series=gh.series color=#7dd3fc",
     ].join("\n"),
   },
@@ -115,9 +115,9 @@ export const SEED_SCREENS = [
       "bg #0b1220",
       'text 2 1 font=small color=#7dd3fc "TRAFFIC"',
       'text 2 10 font=big color=#ffffff "{tc.day_count}"',
-      'text 28 14 font=small color=#94a3b8 "/{tc.target_days}D"',
-      "bar 2 25 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b",
-      'text 2 29 font=tiny color=#94a3b8 "{tc.percent}% {tc.segments}SEG"',
+      'text 28 14 font=small color=#94a3b8 spacing=-1 w=24 overflow=shrink "/{tc.target_days}D"',
+      "bar 2 23 48 3 value=tc.percent max=100 fill=#7dd3fc bg=#1e293b",
+      'text 2 27 font=tiny color=#94a3b8 spacing=-1 w=50 overflow=shrink "{tc.percent}% {tc.segments}SEG"',
     ].join("\n"),
   },
 ];
@@ -129,16 +129,16 @@ export const SEED_SCREENS = [
  * @param {{ title: string, animation?: string | null }} screen
  */
 export function animationPreviewScr(screen) {
-  const label = String(screen.title || screen.animation || "ANIMATION")
+  const label = String(screen.animation || screen.title || "ANIMATION")
     .toUpperCase()
-    .slice(0, 14);
+    .slice(0, 12);
   return [
     "PXS1",
     `name ${String(screen.animation || "Animation").slice(0, 47)}`,
     "bg #06121f",
-    `text 2 1 font=small color=#7dd3fc "${label}"`,
+    `text 2 1 font=small color=#7dd3fc spacing=-1 w=50 overflow=shrink "${label}"`,
     'text 2 10 font=big color=#ffffff w=48 overflow=shrink "{time}"',
-    'text 2 26 font=small color=#94a3b8 "{date}"',
+    'text 2 25 font=small color=#94a3b8 spacing=-1 w=50 overflow=shrink "{date}"',
   ].join("\n");
 }
 
