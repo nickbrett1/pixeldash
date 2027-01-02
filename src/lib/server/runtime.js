@@ -8,7 +8,17 @@ import {
   listScreens,
   getScreenByName,
   getManualPauseSeconds,
+  getBrightnessSettings,
+  updateBrightnessSettings,
+  setStoredBrightness,
+  setBrightnessOverrideUntil,
 } from "./db.js";
+import {
+  brightnessDecision,
+  nextBoundary,
+  resolveSchedule,
+  validateBrightness,
+} from "./brightness.js";
 import { SourceManager } from "./sources.js";
 import { RotationEngine } from "./rotation.js";
 import {
@@ -155,6 +165,94 @@ export function initRuntime() {
     },
   });
 
+  // --- Brightness: persisted schedule + manual override, applied over MQTT ---
+  /** @type {number | null} */
+  let lastPublishedBrightness = null;
+  /** @type {ReturnType<typeof setInterval> | null} */
+  let brightnessTimer = null;
+
+  const publishBrightness = (/** @type {number} */ value) =>
+    safePublish(mqttClient, topics.brightness, String(value));
+
+  function buildBrightnessState(now = Date.now()) {
+    const settings = getBrightnessSettings(db);
+    const sched = resolveSchedule(settings, new Date(now));
+    const untilMs =
+      settings.overrideUntil &&
+      !Number.isNaN(Date.parse(settings.overrideUntil))
+        ? Date.parse(settings.overrideUntil)
+        : 0;
+    const overrideActive = Boolean(untilMs && untilMs > now);
+    return {
+      brightness: settings.brightness ?? sched.target,
+      lastApplied: settings.brightness,
+      autoDim: settings.autoDim,
+      dayBrightness: settings.dayBrightness,
+      nightBrightness: settings.nightBrightness,
+      dayStart: settings.dayStart,
+      nightStart: settings.nightStart,
+      period: sched.period,
+      scheduleTarget: sched.target,
+      overrideActive,
+      overrideUntil: overrideActive ? settings.overrideUntil : null,
+      nextBoundary: sched.nextBoundary.toISOString(),
+    };
+  }
+
+  function tickBrightness(now = Date.now()) {
+    const settings = getBrightnessSettings(db);
+    const decision = brightnessDecision(settings, now);
+    if (decision.clearOverride) setBrightnessOverrideUntil(db, null);
+    if (!decision.apply)
+      return { changed: false, ...buildBrightnessState(now) };
+    let applied = settings.brightness;
+    let changed = false;
+    if (applied === null || applied !== decision.target) {
+      applied = setStoredBrightness(
+        db,
+        /** @type {number} */ (decision.target),
+      );
+      changed = true;
+    }
+    if (lastPublishedBrightness !== applied) {
+      if (publishBrightness(applied)) lastPublishedBrightness = applied;
+    }
+    return { changed, ...buildBrightnessState(now) };
+  }
+
+  /**
+   * @param {unknown} value
+   * @param {{ manual?: boolean }} [opts]
+   */
+  function setBrightnessNow(value, opts = {}) {
+    const n = setStoredBrightness(db, validateBrightness(value));
+    const manual = opts.manual !== false;
+    const settings = getBrightnessSettings(db);
+    if (manual && settings.autoDim) {
+      // Manual change overrides the schedule until the next day/night boundary.
+      setBrightnessOverrideUntil(
+        db,
+        nextBoundary(settings, new Date()).toISOString(),
+      );
+    } else {
+      setBrightnessOverrideUntil(db, null);
+    }
+    const published = publishBrightness(n);
+    if (published) lastPublishedBrightness = n;
+    return { ok: true, published, ...buildBrightnessState() };
+  }
+
+  /**
+   * @param {{ autoDim?: boolean, dayBrightness?: number, nightBrightness?: number, dayStart?: string, nightStart?: string }} patch
+   */
+  function setBrightnessConfigNow(patch) {
+    updateBrightnessSettings(db, patch);
+    const settings = getBrightnessSettings(db);
+    if (!settings.autoDim) setBrightnessOverrideUntil(db, null);
+    tickBrightness();
+    return { ok: true, ...buildBrightnessState() };
+  }
+
   // MQTT connection
   if (cfg.mqttPassword) {
     const url = `mqtt://${cfg.mqttHost}:${cfg.mqttPort}`;
@@ -172,6 +270,14 @@ export function initRuntime() {
         mqttClient?.subscribe("pixeldash/#", { qos: 0 }, (err) => {
           if (err) console.warn("[mqtt] subscribe failed", err.message);
         });
+        // Re-publish the current brightness after (re)connecting so the panel
+        // cannot stay out of sync after a broker restart or reconnect.
+        lastPublishedBrightness = null;
+        try {
+          tickBrightness();
+        } catch (err) {
+          console.warn("[brightness] tick failed on connect", err);
+        }
       });
       mqttClient.on("message", (topic, payload) => {
         const text = payload.toString();
@@ -225,9 +331,29 @@ export function initRuntime() {
         sources: sources.getStatus(now),
         values: sources.getValues(),
         mqttConnected: Boolean(mqttClient?.connected),
+        brightness: buildBrightnessState(now),
         settings: { manualPauseSeconds: getManualPauseSeconds(db) },
       };
     },
+    brightnessState(now = Date.now()) {
+      return buildBrightnessState(now);
+    },
+    /**
+     * Set brightness now; manual changes override the schedule until the next boundary.
+     * @param {unknown} value
+     * @param {{ manual?: boolean }} [opts]
+     */
+    setBrightness(value, opts = {}) {
+      return setBrightnessNow(value, opts);
+    },
+    /**
+     * Patch the auto-dim schedule config (day/night levels and times).
+     * @param {{ autoDim?: boolean, dayBrightness?: number, nightBrightness?: number, dayStart?: string, nightStart?: string }} patch
+     */
+    setBrightnessConfig(patch) {
+      return setBrightnessConfigNow(patch);
+    },
+    tickBrightness,
     /** @param {{ message: string, duration?: number, color?: string, sound?: boolean, animation?: string }} opts */
     async pushMessage(opts) {
       const payload = notifyPayload(opts);
@@ -243,6 +369,8 @@ export function initRuntime() {
     stop() {
       engine?.stop();
       sources.stop();
+      if (brightnessTimer) clearInterval(brightnessTimer);
+      brightnessTimer = null;
       try {
         mqttClient?.end(true);
       } catch {
@@ -255,6 +383,24 @@ export function initRuntime() {
 
   sources.start();
   engine.start(1000);
+  // Pick up day/night boundaries and clear expired manual overrides. 15s is
+  // fine-grained enough for minute-resolution schedule times.
+  try {
+    tickBrightness();
+  } catch (err) {
+    console.warn("[brightness] initial tick failed", err);
+  }
+  brightnessTimer = setInterval(() => {
+    try {
+      tickBrightness();
+    } catch (err) {
+      console.warn(
+        "[brightness] tick failed",
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }, 15000);
+  brightnessTimer.unref?.();
   /** @type {any} */ (globalThis)[RUNTIME_KEY] = runtime;
   return runtime;
 }

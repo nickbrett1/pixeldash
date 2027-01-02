@@ -25,6 +25,7 @@ describe("pixel protocol helpers", () => {
       mode: "pixel2mqtt/pixel/mode/set",
       text: "pixel2mqtt/pixel/text/set",
       notify: "pixel2mqtt/pixel/notify/set",
+      brightness: "pixel2mqtt/pixel/brightness/set",
     });
   });
 

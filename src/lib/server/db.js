@@ -4,6 +4,11 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { HOSTPULSE_ROWS, SEED_SCREENS, hostpulseScr } from "./seed.js";
+import {
+  DEFAULT_BRIGHTNESS_CONFIG,
+  normalizeTime,
+  validateBrightness,
+} from "./brightness.js";
 
 /**
  * @typedef {{
@@ -315,6 +320,132 @@ export function setSetting(db, key, value) {
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(key, value, new Date().toISOString());
+}
+
+const BRIGHTNESS_KEYS = {
+  autoDim: "brightness_auto_dim",
+  dayBrightness: "brightness_day",
+  nightBrightness: "brightness_night",
+  dayStart: "brightness_day_start",
+  nightStart: "brightness_night_start",
+  brightness: "brightness",
+  overrideUntil: "brightness_override_until",
+};
+
+/**
+ * Read the persisted brightness state: auto-dim schedule config, the last
+ * applied brightness (null on a fresh database so the first tick applies the
+ * schedule), and any active manual override expiry.
+ * @param {DatabaseSync} db
+ */
+export function getBrightnessSettings(db) {
+  const autoRaw = getSetting(db, BRIGHTNESS_KEYS.autoDim);
+  const autoDim =
+    autoRaw === null
+      ? DEFAULT_BRIGHTNESS_CONFIG.autoDim
+      : autoRaw !== "0" && autoRaw !== "false";
+  /** @param {string} key @param {number} fallback */
+  const intOr = (key, fallback) => {
+    const raw = getSetting(db, key);
+    if (raw === null) return fallback;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(100, Math.max(0, Math.round(n)));
+  };
+  /** @param {string} key @param {string} fallback */
+  const timeOr = (key, fallback) => {
+    const raw = getSetting(db, key);
+    if (raw === null) return fallback;
+    try {
+      return normalizeTime(raw);
+    } catch {
+      return fallback;
+    }
+  };
+  const brightnessRaw = getSetting(db, BRIGHTNESS_KEYS.brightness);
+  const brightnessNum = Number(brightnessRaw);
+  const brightness =
+    brightnessRaw === null || !Number.isFinite(brightnessNum)
+      ? null
+      : Math.min(100, Math.max(0, Math.round(brightnessNum)));
+  const overrideRaw = getSetting(db, BRIGHTNESS_KEYS.overrideUntil);
+  const overrideUntil =
+    overrideRaw && !Number.isNaN(Date.parse(overrideRaw)) ? overrideRaw : null;
+  return {
+    autoDim,
+    dayBrightness: intOr(
+      BRIGHTNESS_KEYS.dayBrightness,
+      DEFAULT_BRIGHTNESS_CONFIG.dayBrightness,
+    ),
+    nightBrightness: intOr(
+      BRIGHTNESS_KEYS.nightBrightness,
+      DEFAULT_BRIGHTNESS_CONFIG.nightBrightness,
+    ),
+    dayStart: timeOr(
+      BRIGHTNESS_KEYS.dayStart,
+      DEFAULT_BRIGHTNESS_CONFIG.dayStart,
+    ),
+    nightStart: timeOr(
+      BRIGHTNESS_KEYS.nightStart,
+      DEFAULT_BRIGHTNESS_CONFIG.nightStart,
+    ),
+    brightness,
+    overrideUntil,
+  };
+}
+
+/**
+ * Patch the auto-dim schedule config. Only the provided fields change; each is
+ * validated and throws on an invalid value.
+ * @param {DatabaseSync} db
+ * @param {{ autoDim?: boolean, dayBrightness?: number, nightBrightness?: number, dayStart?: string, nightStart?: string }} patch
+ */
+export function updateBrightnessSettings(db, patch) {
+  if (patch.autoDim !== undefined) {
+    setSetting(db, BRIGHTNESS_KEYS.autoDim, patch.autoDim ? "1" : "0");
+  }
+  if (patch.dayBrightness !== undefined) {
+    setSetting(
+      db,
+      BRIGHTNESS_KEYS.dayBrightness,
+      String(validateBrightness(patch.dayBrightness)),
+    );
+  }
+  if (patch.nightBrightness !== undefined) {
+    setSetting(
+      db,
+      BRIGHTNESS_KEYS.nightBrightness,
+      String(validateBrightness(patch.nightBrightness)),
+    );
+  }
+  if (patch.dayStart !== undefined) {
+    setSetting(db, BRIGHTNESS_KEYS.dayStart, normalizeTime(patch.dayStart));
+  }
+  if (patch.nightStart !== undefined) {
+    setSetting(db, BRIGHTNESS_KEYS.nightStart, normalizeTime(patch.nightStart));
+  }
+  return getBrightnessSettings(db);
+}
+
+/**
+ * Persist the brightness currently applied to the panel.
+ * @param {DatabaseSync} db
+ * @param {number} value
+ * @returns {number}
+ */
+export function setStoredBrightness(db, value) {
+  const n = validateBrightness(value);
+  setSetting(db, BRIGHTNESS_KEYS.brightness, String(n));
+  return n;
+}
+
+/**
+ * Persist or clear the manual-override expiry (ISO timestamp).
+ * @param {DatabaseSync} db
+ * @param {string | null} iso
+ */
+export function setBrightnessOverrideUntil(db, iso) {
+  setSetting(db, BRIGHTNESS_KEYS.overrideUntil, iso ? String(iso) : "");
 }
 
 export const DEFAULT_MANUAL_PAUSE_SECONDS = 30;

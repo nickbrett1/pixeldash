@@ -24,6 +24,11 @@ MQTT commands and an MCP server to drive it.
   through enabled screens in rotation order (the Stream Deck Foot Pedal calls
   these with a one-line `curl`); stepping pauses auto-rotation for the
   manual-pause setting and then resumes.
+- **Brightness** — slider in the UI (persisted in SQLite, applied via
+  `pixel2mqtt/pixel/brightness/set`), plus an auto-dim schedule: day level
+  (default 100%) from 07:00 and night level (default 30%) from 20:00, both
+  editable in the dashboard. A manual change overrides the schedule until the
+  next day/night boundary, then auto-dim resumes. Times use server local time.
 - **MCP** — Streamable HTTP JSON-RPC at `POST /mcp` with the tools
   `list_screens`, `show_screen`, `step_screen`, `push_message`, `set_rotation`
   and `get_status`.
@@ -119,7 +124,8 @@ one JSON response out; notifications return 202). Tools:
 - `step_screen` `{ direction: "next" | "prev" }` — step through enabled screens
 - `push_message` `{ message, duration?, color?, sound?, animation? }` — panel notification
 - `set_rotation` `{ paused?, pause_seconds? }` or `{ order: [names…] }`
-- `get_status` — what's showing, countdown, sources, values
+- `set_brightness` `{ brightness?, manual?, autoDim?, dayBrightness?, nightBrightness?, dayStart?, nightStart? }` — set panel brightness (0–100) and/or the auto-dim schedule; `manual` defaults true (holds until next boundary), `manual:false` clears the override
+- `get_status` — what's showing, countdown, brightness, sources, values
 
 ## Checking the UI (`npm run check:ui`)
 

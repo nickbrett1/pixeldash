@@ -1,6 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { openDb, listScreens } from "../src/lib/server/db.js";
+import {
+  openDb,
+  listScreens,
+  getBrightnessSettings,
+  updateBrightnessSettings,
+  setStoredBrightness,
+  setBrightnessOverrideUntil,
+} from "../src/lib/server/db.js";
 import { RotationEngine } from "../src/lib/server/rotation.js";
 import { handleRpcMessage, callTool } from "../src/lib/server/mcp.js";
 import {
@@ -16,22 +23,48 @@ function makeRuntime() {
     getScreens: () => listScreens(db),
     logger: { warn() {}, error() {} },
   });
-  return {
+  const rt = {
     db,
     engine,
     pushed,
+    brightnessState() {
+      const s = getBrightnessSettings(db);
+      return {
+        brightness: s.brightness ?? 30,
+        autoDim: s.autoDim,
+        dayBrightness: s.dayBrightness,
+        nightBrightness: s.nightBrightness,
+        dayStart: s.dayStart,
+        nightStart: s.nightStart,
+        overrideActive: Boolean(s.overrideUntil),
+        overrideUntil: s.overrideUntil,
+      };
+    },
+    setBrightness(value, opts = {}) {
+      setStoredBrightness(db, value);
+      if (opts.manual !== false) {
+        setBrightnessOverrideUntil(db, "2027-01-02T12:00:00.000Z");
+      }
+      return rt.brightnessState();
+    },
+    setBrightnessConfig(patch) {
+      updateBrightnessSettings(db, patch);
+      return rt.brightnessState();
+    },
     snapshot: () => ({
       status: engine.getStatus(),
       screens: listScreens(db),
       sources: [],
       values: {},
       mqttConnected: false,
+      brightness: rt.brightnessState(),
     }),
     pushMessage: async (o) => {
       pushed.push(o);
       return { ok: true };
     },
   };
+  return rt;
 }
 describe("MCP JSON-RPC", () => {
   it("initialize and tools/list", async () => {
@@ -61,6 +94,7 @@ describe("MCP JSON-RPC", () => {
       "step_screen",
       "push_message",
       "set_rotation",
+      "set_brightness",
       "get_status",
     ]);
   });
@@ -90,6 +124,28 @@ describe("MCP JSON-RPC", () => {
     expect(rt.pushed[0].message).toBe("hi");
     const st = await callTool(rt, "get_status", {});
     expect(st.sources).toEqual([]);
+  });
+  it("sets brightness and schedule via set_brightness", async () => {
+    const rt = makeRuntime();
+    const res = await callTool(rt, "set_brightness", { brightness: 55 });
+    expect(res.brightness).toBe(55);
+    expect(res.overrideActive).toBe(true);
+    const res2 = await callTool(rt, "set_brightness", {
+      nightBrightness: 25,
+      nightStart: "21:00",
+    });
+    expect(res2.nightBrightness).toBe(25);
+    expect(res2.nightStart).toBe("21:00");
+    const viaRpc = await handleRpcMessage(rt, {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "set_brightness", arguments: { brightness: 70 } },
+    });
+    expect(viaRpc.result.isError).toBe(false);
+    expect(JSON.parse(viaRpc.result.content[0].text).brightness).toBe(70);
+    const st = await callTool(rt, "get_status", {});
+    expect(st.brightness.brightness).toBe(70);
   });
   it("reports unknown tools as tool errors", async () => {
     const rt = makeRuntime();

@@ -16,6 +16,23 @@
 	const showing = $derived(status.showing || null);
 	const manualPauseSeconds = $derived(snapshot.settings?.manualPauseSeconds ?? 30);
 
+	const brightness = $derived({
+		brightness: 100,
+		autoDim: true,
+		dayBrightness: 100,
+		nightBrightness: 30,
+		dayStart: '07:00',
+		nightStart: '20:00',
+		period: 'day',
+		scheduleTarget: 100,
+		overrideActive: false,
+		overrideUntil: null,
+		nextBoundary: null,
+		...(snapshot.brightness || {})
+	});
+	let brightnessDraft = $state(/** @type {number | null} */ (null));
+	const shownBrightness = $derived(brightnessDraft ?? brightness.brightness);
+
 	const secondsToNext = $derived.by(() => {
 		if (!status.nextSwitchAt) return null;
 		return Math.max(0, Math.ceil((Date.parse(status.nextSwitchAt) - now) / 1000));
@@ -141,6 +158,39 @@
 					body: JSON.stringify({ manualPauseSeconds: pause })
 				}),
 			`Step pause ${pause}s`
+		);
+	}
+
+	/** @param {number | string} value */
+	async function setBrightness(value) {
+		const b = Math.round(Number(value));
+		if (!Number.isFinite(b) || b < 0 || b > 100) {
+			flash('Brightness must be 0–100');
+			brightnessDraft = null;
+			return;
+		}
+		await act(
+			() =>
+				fetch('/api/brightness', {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ brightness: b })
+				}),
+			`Brightness ${b}%`
+		);
+		brightnessDraft = null;
+	}
+
+	/** @param {Record<string, unknown>} patch */
+	function saveBrightnessConfig(patch) {
+		return act(
+			() =>
+				fetch('/api/brightness', {
+					method: 'PATCH',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify(patch)
+				}),
+			'Brightness schedule saved'
 		);
 	}
 
@@ -273,6 +323,106 @@
 				<span class="hint">sec</span>
 			</label>
 		</div>
+	</section>
+
+	<h2 class="section-title">Brightness</h2>
+	<section class="card brightness-card" aria-label="Brightness controls">
+		<label class="brightness-slider">
+			<span class="micro">Brightness</span>
+			<input
+				type="range"
+				min="0"
+				max="100"
+				step="1"
+				value={brightness.brightness}
+				disabled={busy}
+				aria-label="Panel brightness"
+				oninput={(e) => (brightnessDraft = Number(e.currentTarget.value))}
+				onchange={(e) => setBrightness(e.currentTarget.value)}
+			/>
+			<span class="num brightness-value">{shownBrightness}%</span>
+		</label>
+		<div class="hint brightness-status">
+			{#if !brightness.autoDim}
+				Auto-dim off — brightness stays where you set it.
+			{:else}
+				Auto-dim on · {brightness.period} ({brightness.scheduleTarget}%) · next change {timeText(
+					brightness.nextBoundary
+				)}
+				{#if brightness.overrideActive}
+					· <span class="pill warn"
+						>manual override until {timeText(brightness.overrideUntil)}</span
+					>
+				{/if}
+			{/if}
+		</div>
+		<div class="brightness-config">
+			<label class="toggle">
+				<input
+					type="checkbox"
+					checked={brightness.autoDim}
+					disabled={busy}
+					onchange={(e) => saveBrightnessConfig({ autoDim: e.currentTarget.checked })}
+				/>
+				<span class="micro">Auto-dim</span>
+			</label>
+			<label class="brightness-field">
+				<span class="micro">Day</span>
+				<input
+					type="number"
+					min="0"
+					max="100"
+					class="num dwell-input"
+					value={brightness.dayBrightness}
+					disabled={busy}
+					aria-label="Day brightness"
+					onchange={(e) =>
+						saveBrightnessConfig({ dayBrightness: Number(e.currentTarget.value) })}
+				/>
+				<span class="hint">%</span>
+			</label>
+			<label class="brightness-field">
+				<span class="micro">from</span>
+				<input
+					type="time"
+					class="time-input"
+					value={brightness.dayStart}
+					disabled={busy}
+					aria-label="Day start time"
+					onchange={(e) => saveBrightnessConfig({ dayStart: e.currentTarget.value })}
+				/>
+			</label>
+			<label class="brightness-field">
+				<span class="micro">Night</span>
+				<input
+					type="number"
+					min="0"
+					max="100"
+					class="num dwell-input"
+					value={brightness.nightBrightness}
+					disabled={busy}
+					aria-label="Night brightness"
+					onchange={(e) =>
+						saveBrightnessConfig({ nightBrightness: Number(e.currentTarget.value) })}
+				/>
+				<span class="hint">%</span>
+			</label>
+			<label class="brightness-field">
+				<span class="micro">from</span>
+				<input
+					type="time"
+					class="time-input"
+					value={brightness.nightStart}
+					disabled={busy}
+					aria-label="Night start time"
+					onchange={(e) => saveBrightnessConfig({ nightStart: e.currentTarget.value })}
+				/>
+			</label>
+		</div>
+		<p class="hint brightness-help">
+			Slide to set brightness now. A manual change holds until the next schedule boundary (day/night
+			start), then auto-dim takes over again. Times are server local time.
+		</p>
 	</section>
 
 	<h2 class="section-title">Data sources</h2>
@@ -458,6 +608,52 @@
 		background: var(--accent-soft);
 		border-color: rgba(125, 211, 252, 0.4);
 		color: var(--accent);
+	}
+	.brightness-card {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 12px 14px;
+	}
+	.brightness-slider {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.brightness-slider input[type='range'] {
+		flex: 1;
+		min-width: 0;
+		accent-color: var(--accent);
+		height: 22px;
+	}
+	.brightness-value {
+		width: 42px;
+		text-align: right;
+		font-size: 14px;
+		color: var(--ink);
+	}
+	.brightness-config {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+	.brightness-field {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.time-input {
+		padding: 4px 6px;
+		background: var(--bg-sunken);
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-sm);
+		color: var(--ink);
+		font: inherit;
+		font-size: 12.5px;
+	}
+	.brightness-help {
+		margin: 0;
 	}
 	.sources {
 		display: grid;

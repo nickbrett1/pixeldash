@@ -73,6 +73,9 @@ export function pixelTopics(pixelTopic) {
     mode: `${base}/mode/set`,
     text: `${base}/text/set`,
     notify: `${base}/notify/set`,
+    // pixel2mqtt forwards <topic>/brightness/set to the panel; payload is the
+    // percentage as a plain number string (0-100).
+    brightness: `${base}/brightness/set`,
   };
 }
 

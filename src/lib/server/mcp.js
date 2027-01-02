@@ -119,6 +119,52 @@ export const TOOLS = [
     },
   },
   {
+    name: "set_brightness",
+    description:
+      "Control panel brightness (0-100). A manual brightness change overrides the auto-dim schedule until the next day/night boundary; pass manual:false to clear the override so the schedule resumes. Schedule fields update the day/night auto-dim config (levels and HH:MM times, server local time).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brightness: {
+          type: "number",
+          minimum: 0,
+          maximum: 100,
+          description: "Panel brightness percentage 0-100",
+        },
+        manual: {
+          type: "boolean",
+          description:
+            "true (default) holds the value until the next schedule boundary; false clears any override and lets the schedule take over",
+        },
+        autoDim: {
+          type: "boolean",
+          description: "Enable or disable the day/night auto-dim schedule",
+        },
+        dayBrightness: {
+          type: "number",
+          minimum: 0,
+          maximum: 100,
+          description: "Daytime brightness percentage (default 100)",
+        },
+        nightBrightness: {
+          type: "number",
+          minimum: 0,
+          maximum: 100,
+          description: "Night-time brightness percentage (default 30)",
+        },
+        dayStart: {
+          type: "string",
+          description: "When daytime starts, HH:MM (default 07:00)",
+        },
+        nightStart: {
+          type: "string",
+          description: "When night-time starts, HH:MM (default 20:00)",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_status",
     description:
       "Get what is showing on the panel, time to next switch, data source freshness, and current values.",
@@ -258,6 +304,31 @@ export async function callTool(runtime, name, args = {}) {
       }
       return { ok: true, status: runtime.engine.getStatus() };
     }
+    case "set_brightness": {
+      const scheduleFields = [
+        "autoDim",
+        "dayBrightness",
+        "nightBrightness",
+        "dayStart",
+        "nightStart",
+      ];
+      /** @type {Record<string, any>} */
+      const patch = {};
+      for (const key of scheduleFields) {
+        if (args[key] !== undefined) patch[key] = args[key];
+      }
+      if (Object.keys(patch).length > 0) {
+        runtime.setBrightnessConfig(patch);
+      }
+      if (args.brightness !== undefined) {
+        runtime.setBrightness(args.brightness, {
+          manual: args.manual !== false,
+        });
+      } else if (Object.keys(patch).length === 0) {
+        throw new Error("brightness or a schedule field is required");
+      }
+      return runtime.brightnessState();
+    }
     case "get_status": {
       const snap = runtime.snapshot();
       return {
@@ -267,6 +338,7 @@ export async function callTool(runtime, name, args = {}) {
         paused: snap.status?.paused ?? false,
         pausedRemainingSeconds: snap.status?.pausedRemainingSeconds ?? 0,
         manualPauseSeconds: snap.status?.manualPauseSeconds ?? null,
+        brightness: snap.brightness ?? null,
         mqttConnected: snap.mqttConnected,
         screens: snap.screens.map((/** @type {any} */ s) => ({
           id: s.id,

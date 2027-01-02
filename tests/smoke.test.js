@@ -37,6 +37,8 @@ describe("pixeldash dashboard smoke test", () => {
     expect(screen.getByText("On the panel now")).toBeInTheDocument();
     expect(screen.getByText("MQTT offline")).toBeInTheDocument();
     expect(screen.getByText(/Built/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Panel brightness")).toBeInTheDocument();
+    expect(screen.getByLabelText("Night brightness")).toHaveValue(30);
   });
   it("lists screens with dwell and reorder controls", () => {
     const withScreen = {
