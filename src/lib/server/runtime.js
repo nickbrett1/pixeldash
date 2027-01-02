@@ -242,6 +242,13 @@ export function initRuntime() {
     return { ok: true, published, ...buildBrightnessState() };
   }
 
+  /** Clear any manual override and immediately re-apply the schedule. */
+  function clearBrightnessOverrideNow() {
+    setBrightnessOverrideUntil(db, null);
+    tickBrightness();
+    return { ok: true, ...buildBrightnessState() };
+  }
+
   /**
    * @param {{ autoDim?: boolean, dayBrightness?: number, nightBrightness?: number, dayStart?: string, nightStart?: string }} patch
    */
@@ -345,6 +352,12 @@ export function initRuntime() {
      */
     setBrightness(value, opts = {}) {
       return setBrightnessNow(value, opts);
+    },
+    /**
+     * Drop a manual override so the auto-dim schedule takes over again.
+     */
+    clearBrightnessOverride() {
+      return clearBrightnessOverrideNow();
     },
     /**
      * Patch the auto-dim schedule config (day/night levels and times).

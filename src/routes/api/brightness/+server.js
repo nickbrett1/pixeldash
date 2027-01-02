@@ -38,9 +38,12 @@ async function update({ request }) {
   }
   const runtime = getRuntime();
   const schedule = hasScheduleFields(body);
-  if (!schedule && body.brightness === undefined) {
+  // `manual: false` on its own clears any manual override and lets the
+  // schedule resume, without needing a brightness value.
+  const clearOverride = body.manual === false && body.brightness === undefined;
+  if (!schedule && body.brightness === undefined && !clearOverride) {
     return json(
-      { error: "brightness or a schedule field is required" },
+      { error: "brightness, manual:false or a schedule field is required" },
       { status: 400 },
     );
   }
@@ -57,6 +60,8 @@ async function update({ request }) {
       runtime.setBrightness(body.brightness, {
         manual: body.manual !== false,
       });
+    } else if (clearOverride) {
+      runtime.clearBrightnessOverride();
     }
     return json({ ok: true, ...runtime.brightnessState() });
   } catch (err) {

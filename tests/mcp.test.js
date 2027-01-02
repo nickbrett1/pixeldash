@@ -51,6 +51,10 @@ function makeRuntime() {
       updateBrightnessSettings(db, patch);
       return rt.brightnessState();
     },
+    clearBrightnessOverride() {
+      setBrightnessOverrideUntil(db, null);
+      return rt.brightnessState();
+    },
     snapshot: () => ({
       status: engine.getStatus(),
       screens: listScreens(db),
@@ -146,6 +150,10 @@ describe("MCP JSON-RPC", () => {
     expect(JSON.parse(viaRpc.result.content[0].text).brightness).toBe(70);
     const st = await callTool(rt, "get_status", {});
     expect(st.brightness.brightness).toBe(70);
+    // manual:false on its own clears the override so the schedule resumes.
+    const cleared = await callTool(rt, "set_brightness", { manual: false });
+    expect(cleared.overrideActive).toBe(false);
+    expect(cleared.overrideUntil).toBeNull();
   });
   it("reports unknown tools as tool errors", async () => {
     const rt = makeRuntime();

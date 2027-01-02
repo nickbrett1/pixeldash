@@ -324,8 +324,13 @@ export async function callTool(runtime, name, args = {}) {
         runtime.setBrightness(args.brightness, {
           manual: args.manual !== false,
         });
+      } else if (args.manual === false) {
+        // Clearing the override on its own: let the schedule take over.
+        runtime.clearBrightnessOverride();
       } else if (Object.keys(patch).length === 0) {
-        throw new Error("brightness or a schedule field is required");
+        throw new Error(
+          "brightness, manual:false or a schedule field is required",
+        );
       }
       return runtime.brightnessState();
     }

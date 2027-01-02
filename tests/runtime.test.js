@@ -133,6 +133,18 @@ describe("runtime brightness and lifecycle", () => {
     expect(during.changed).toBe(false);
     expect(during.overrideActive).toBe(true);
 
+    // Clearing the override on its own drops it and re-applies the schedule.
+    const cleared = runtime.clearBrightnessOverride();
+    expect(cleared.ok).toBe(true);
+    expect(cleared.overrideActive).toBe(false);
+    expect(getBrightnessSettings(runtime.db).overrideUntil).toBeNull();
+    expect([cleared.dayBrightness, cleared.nightBrightness]).toContain(
+      cleared.brightness,
+    );
+
+    // Put a manual override back so the next assertions still exercise it.
+    runtime.setBrightness(80);
+
     // Non-manual (scheduled) change clears the override and applies the target.
     const scheduled = runtime.setBrightness(55, { manual: false });
     expect(scheduled.overrideActive).toBe(false);
