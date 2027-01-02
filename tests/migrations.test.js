@@ -18,6 +18,7 @@ const backup = SEED_SCREENS.find((s) => s.name === "Backup");
 const traffic = SEED_SCREENS.find((s) => s.name === "Traffic");
 const hostpulse = SEED_SCREENS.find((s) => s.name === "Hostpulse");
 const ciAgents = SEED_SCREENS.find((s) => s.name === "CI Agents");
+const deepseek = SEED_SCREENS.find((s) => s.name === "DeepSeek");
 
 const LEGACY_BUILDKITE =
   'PXS1\nname Buildkite\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BUILDKITE"\n' +
@@ -34,6 +35,14 @@ const LEGACY_BACKUP =
   'text 2 18 font=small color=#ffffff w=50 overflow=shrink "{bkup.age}"\n' +
   "bar 2 25 48 2 value=bkup.repo_gb max=400 fill=#7dd3fc bg=#1e293b\n" +
   'text 2 27 font=tiny color=#94a3b8 "{bkup.repo_gb}GB {bkup.snapshots}SNP"';
+
+// The DeepSeek spend figure was white and the bar fixed blue before the
+// pacing tone coloured them.
+const LEGACY_DEEPSEEK =
+  'PXS1\nname DeepSeek\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEEPSEEK"\n' +
+  'text 2 10 font=big color=#ffffff w=48 overflow=shrink "{ds.spent|dec:2}"\n' +
+  "bar 2 25 48 2 value=ds.pct max=100 fill=#7dd3fc bg=#1e293b\n" +
+  'text 2 27 font=tiny color=#94a3b8 "BAL {ds.balance|dec:2}"';
 
 // The Traffic layout shipped before the segment count was dropped from the
 // tiny line.
@@ -132,6 +141,27 @@ describe("screen layout migration", () => {
     expect(after.scr).toBe(devdash.scr);
     expect(after.scr).not.toContain("CTN");
     expect(after.scr).toContain("{dd.vm_pct}%RAM");
+  });
+  it("colours the DeepSeek spend figure by pacing tone", () => {
+    const db = openDb(":memory:");
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      LEGACY_DEEPSEEK,
+      "DeepSeek",
+    );
+    migrate(db);
+    const after = getScreenByName(db, "DeepSeek");
+    expect(after.scr).toBe(deepseek.scr);
+    expect(after.scr).toContain("ds.pace==above:#fdba74");
+    expect(after.scr).toContain("ds.pace==below:#6ee7b7");
+    // An edited layout is left alone.
+    db.prepare("UPDATE screens SET scr = ? WHERE name = ?").run(
+      "PXS1\nname DeepSeek\nbg #0b1220",
+      "DeepSeek",
+    );
+    migrate(db);
+    expect(getScreenByName(db, "DeepSeek").scr).toBe(
+      "PXS1\nname DeepSeek\nbg #0b1220",
+    );
   });
   it("replaces the CI Agents CI header with BK", () => {
     const db = openDb(":memory:");

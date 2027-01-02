@@ -85,8 +85,10 @@ export const SEED_SCREENS = [
       "name DeepSeek",
       "bg #0b1220",
       'text 2 1 font=small color=#7dd3fc "DEEPSEEK"',
-      'text 2 10 font=big color=#ffffff w=48 overflow=shrink "{ds.spent|dec:2}"',
-      "bar 2 25 48 2 value=ds.pct max=100 fill=#7dd3fc bg=#1e293b",
+      // Colour matches the DeepSeek Balance widget: orange above normal,
+      // blue around normal, green below normal (warn / info / ok tones).
+      'text 2 10 font=big color="ds.pace==above:#fdba74;ds.pace==below:#6ee7b7;#7dd3fc" w=48 overflow=shrink "{ds.spent|dec:2}"',
+      'bar 2 25 48 2 value=ds.pct max=100 color="ds.pace==above:#fdba74;ds.pace==below:#6ee7b7;#7dd3fc" bg=#1e293b',
       'text 2 27 font=tiny color=#94a3b8 "BAL {ds.balance|dec:2}"',
     ].join("\n"),
   },

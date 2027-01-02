@@ -31,6 +31,26 @@ describe("fetcher parsers", () => {
     expect(v["ds.balance"]).toBeCloseTo(7.71);
     expect(v["ds.pct"]).toBe(50);
     expect(v["ds.pacing"]).toBe("on track");
+    // No tone in this payload; the label "on track" counts as around normal.
+    expect(v["ds.pace"]).toBe("around");
+  });
+  it("normalises the deepseek pacing tone for screen colours", () => {
+    const vals = (pacing) =>
+      parseDeepSeek({ today: { spent_today: 1 }, pacing }).values;
+    expect(vals({ label: "above normal", tone: "warn" })["ds.pace"]).toBe(
+      "above",
+    );
+    expect(vals({ label: "around normal", tone: "info" })["ds.pace"]).toBe(
+      "around",
+    );
+    expect(vals({ label: "below normal", tone: "ok" })["ds.pace"]).toBe(
+      "below",
+    );
+    // Tone alone is enough, and an unknown/absent pace colours as around.
+    expect(vals({ tone: "warn" })["ds.pace"]).toBe("above");
+    expect(vals({ tone: "ok" })["ds.pace"]).toBe("below");
+    expect(vals({ tone: "neutral", label: "" })["ds.pace"]).toBe("");
+    expect(vals(undefined)["ds.pace"]).toBe("");
   });
   it("parses buildkite summary", () => {
     const v = parseBuildkite({

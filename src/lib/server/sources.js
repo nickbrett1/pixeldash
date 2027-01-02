@@ -21,6 +21,32 @@ export function bytesToGb(bytes, dp = 1) {
   return Number(gb.toFixed(dp));
 }
 
+/**
+ * Normalise the widget's pacing to one of "above" / "around" / "below" (or ""
+ * when the widget has no opinion), so a screen can colour the spend figure
+ * with a simple condition: above normal is orange, around normal blue, below
+ * normal green — the same tones the DeepSeek Balance widget itself uses
+ * (warn #fdba74, info #7dd3fc, ok #6ee7b7).
+ * @param {any} pacing
+ */
+export function paceOf(pacing) {
+  const tone = str(pacing?.tone).toLowerCase();
+  const label = str(pacing?.label).toLowerCase();
+  if (tone === "warn" || tone === "bad" || label.includes("above")) {
+    return "above";
+  }
+  if (tone === "ok" || label.includes("below")) return "below";
+  if (
+    tone === "info" ||
+    label.includes("around") ||
+    label.includes("normal") ||
+    label.includes("track")
+  ) {
+    return "around";
+  }
+  return "";
+}
+
 /** @param {unknown} data */
 export function parseDeepSeek(data) {
   const d = /** @type {any} */ (data || {});
@@ -38,6 +64,8 @@ export function parseDeepSeek(data) {
       "ds.prev_balance": num(today.prev_balance),
       "ds.pct": pct,
       "ds.pacing": str(d.pacing?.label),
+      "ds.pace": paceOf(d.pacing),
+      "ds.tone": str(d.pacing?.tone),
       "ds.currency": str(d.currency || "USD"),
     },
     history: { "ds.spent": spent },

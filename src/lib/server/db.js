@@ -81,6 +81,11 @@ export function openDb(path) {
 // SEED_SCREENS layout; edited screens are left untouched.
 /** @type {Record<string, string[]>} */
 const LEGACY_SEED_SCR = {
+  // The spend figure was white and the bar fixed blue before the pacing tone
+  // coloured them.
+  DeepSeek: [
+    'PXS1\nname DeepSeek\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "DEEPSEEK"\ntext 2 10 font=big color=#ffffff w=48 overflow=shrink "{ds.spent|dec:2}"\nbar 2 25 48 2 value=ds.pct max=100 fill=#7dd3fc bg=#1e293b\ntext 2 27 font=tiny color=#94a3b8 "BAL {ds.balance|dec:2}"',
+  ],
   Buildkite: [
     'PXS1\nname Buildkite\nbg #0b1220\ntext 2 1 font=small color=#7dd3fc "BUILDKITE"\ntext 2 10 font=big color=#6ee7b7 w=26 overflow=shrink "{bk.passed}"\ntext 27 10 font=big color=#fca5a5 w=23 overflow=shrink "{bk.failed}"\ntext 2 25 font=small color=#6ee7b7 "PASS"\ntext 27 25 font=small color=#fca5a5 "FAIL"',
   ],

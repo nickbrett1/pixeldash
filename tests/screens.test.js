@@ -163,6 +163,46 @@ describe("seed screens", () => {
     );
     expect(parsed.errors).toEqual([]);
   });
+  it("colours the DeepSeek spend by pacing tone", () => {
+    const screen = SEED_SCREENS.find((s) => s.name === "DeepSeek");
+    const parsed = SR.parse(previewScr(screen), screen.name);
+    const hex = (h) => [
+      parseInt(h.slice(1, 3), 16),
+      parseInt(h.slice(3, 5), 16),
+      parseInt(h.slice(5, 7), 16),
+    ];
+    /** @param {string} pace @param {string} colour */
+    const has = (pace, colour) => {
+      const typed = {};
+      SR.applyMessage(
+        typed,
+        {
+          "ds.spent": 1.97,
+          "ds.pct": 120,
+          "ds.balance": 5.89,
+          "ds.pace": pace,
+        },
+        1000,
+      );
+      const rgb = SR.render(parsed, { values: typed, now: 1000 });
+      const want = hex(colour);
+      for (let i = 0; i < rgb.length; i += 3) {
+        if (
+          rgb[i] === want[0] &&
+          rgb[i + 1] === want[1] &&
+          rgb[i + 2] === want[2]
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+    expect(has("above", "#fdba74")).toBe(true); // orange
+    expect(has("around", "#7dd3fc")).toBe(true); // blue
+    expect(has("below", "#6ee7b7")).toBe(true); // green
+    expect(has("", "#7dd3fc")).toBe(true); // unknown pace = blue
+    expect(has("above", "#6ee7b7")).toBe(false);
+  });
   it("formats values through templates", () => {
     const parsed = SR.parse(
       'PXS1\nname T\ntext 0 0 font=small "{ds.spent|dec:2}"',
