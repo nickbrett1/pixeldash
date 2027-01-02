@@ -32,18 +32,20 @@ export function bytesToGb(bytes, dp = 1) {
 export function paceOf(pacing) {
   const tone = str(pacing?.tone).toLowerCase();
   const label = str(pacing?.label).toLowerCase();
-  if (tone === "warn" || tone === "bad" || label.includes("above")) {
-    return "above";
-  }
-  if (tone === "ok" || label.includes("below")) return "below";
+  // The label first: the widget gives "on track" the ok tone, but around
+  // normal is blue, not green — only a day *below* normal is green.
+  if (label.includes("above")) return "above";
+  if (label.includes("below")) return "below";
   if (
-    tone === "info" ||
     label.includes("around") ||
     label.includes("normal") ||
     label.includes("track")
   ) {
     return "around";
   }
+  if (tone === "warn" || tone === "bad") return "above";
+  if (tone === "info") return "around";
+  if (tone === "ok") return "below";
   return "";
 }
 

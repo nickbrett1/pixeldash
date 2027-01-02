@@ -46,6 +46,14 @@ describe("fetcher parsers", () => {
     expect(vals({ label: "below normal", tone: "ok" })["ds.pace"]).toBe(
       "below",
     );
+    // The widget's real pacing labels, including the ok-toned "on track":
+    // around normal is blue, so the label wins over the tone there.
+    expect(vals({ label: "above normal", tone: "warn" })["ds.pace"]).toBe(
+      "above",
+    );
+    expect(vals({ label: "on track", tone: "ok" })["ds.pace"]).toBe("around");
+    expect(vals({ label: "below avg", tone: "ok" })["ds.pace"]).toBe("below");
+    expect(vals({ label: "no baseline", tone: "neutral" })["ds.pace"]).toBe("");
     // Tone alone is enough, and an unknown/absent pace colours as around.
     expect(vals({ tone: "warn" })["ds.pace"]).toBe("above");
     expect(vals({ tone: "ok" })["ds.pace"]).toBe("below");
